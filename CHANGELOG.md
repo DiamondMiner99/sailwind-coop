@@ -54,7 +54,6 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - With HelmVR, a player holds one item at a time in a session, and co-op's panels show on the
   desktop window, not in the headset.
 - Sea Life animals appear around the host only.
-- The Shattered Seas boat itself has not been checked in co-op.
 - None of this release has been played in a live session yet.
 
 ## v0.6.1 - 2026-11-24

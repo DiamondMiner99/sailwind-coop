@@ -36,7 +36,7 @@ namespace SailwindCoop.Compat
     /// removes the unpicked copy on the others, and a joiner takes the host's spot states.
     ///
     /// Left alone: pond stock (per machine), wreck mast angles (rolled per machine, they have colliders), gulls
-    /// and rumors. Join gate segment TI=version. Read at 0.1.0.
+    /// and rumors. Join gate segment TI=version. Read at 0.1.0, checked against 0.1.1 (with Scrambled Seas installed it builds its islands after the scramble, still from the seed this module sets).
     /// </summary>
     public sealed class TerraIncognitaCompat : CompatModule
     {

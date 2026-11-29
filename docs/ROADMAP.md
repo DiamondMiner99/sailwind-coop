@@ -298,6 +298,14 @@ that ships.
 
 Nothing in the v0.7.0 scope is left to build.
 
+2026-11-28, same-version update of the published v0.7.0 (the user's call): every shipped module checked against its
+mod's latest release (download, decompile, member check, diff read). Shattered Seas gained the small boat module (id
+14, segment SSS). Ship Shuffle 1.0.4: a guest drops its own boat roster before applying the host's berths, so
+"Shuffle newly added boats" does not pick berths of its own. Sailor's Keepsakes 1.1.0: a lantern post's height
+goes to the crew as an amount change. HelmVR 0.11.0, Better Storm 1.2.5, Terra Incognita 0.1.1 and Hanging
+Hammocks 1.2.0 needed nothing. Scrambled Seas (NANDbrew) is not supported and not in any plan: its island offsets
+live in the save's modData, which a guest does not get.
+
 HelmVR limits, for v0.8.0:
 
 - One held item per player in a session. The crew's picture of a player has one held item slot (position stream, arm
@@ -309,8 +317,7 @@ HelmVR limits, for v0.8.0:
 - Hold-to-push controls (boat push, sail push) are read from the game's click fields, which HelmVR does not set.
 
 Cut from what the plan described: Throwing Hooks shows the crew the pulled item but not the flying tool or the rope;
-Keepsakes' hidden items are placed by the host only, so a guest cannot find one; Shattered Seas has a gate segment and a
-log line describing its boat, because its bundle was not available to inspect; Sea Life animals appear around the host
+Keepsakes' hidden items are placed by the host only, so a guest cannot find one; Sea Life animals appear around the host
 only; Terra Incognita's pond stock and wreck mast angles stay per machine, and its layout check after the join warns
 instead of refusing. The Sea Life installed on the dev machine is 0.0.1 from 2024, so that module was written from the 0.1.20 source
 alone and switches itself off against the old one.
@@ -330,8 +337,11 @@ alone and switches itself off against the old one.
 8. Throwing Hooks (Viking-D-Mike). Throw events, and the thrower owns the pulled item. Medium.
 9. Ship Shuffle (Skeptic043). Host's boat placement to guests. Small to medium.
 10. Better Fishing (bryon82). Crate sealing, catch rolls on the rod holder. Medium.
-11. Shattered Seas Expansion (TheOriginOfAllEvil). One mod boat, last updated 2025-02. A crew runs it on the
-    current game (2026-11-18), so it loads; its boat is not inspected yet.
+11. Shattered Seas (TheOriginOfAllEvil, Kur's Shipwright on Discord). A set of boat mods published as GitHub
+    releases, not in the repo source: the clipper (Veil Piercer, com.TheOriginOfAllEvil.ShatteredSeas, 1.3.1) and the
+    small boat (com.TheOriginOfAllEvil.riverSloop: the Sloop at 0.1.0 or the Sh'ba at 1.2.0, same folder, one at a
+    time). Each has a gate segment (SSE, SSS) and a log line. Prefabs dumped from the release bundles: stock
+    components only, so the ordinary boat sync carries them.
 12. Terra Incognita (FluffyJesus). Host's island seed and settings to guests before they load; forage, loot and ponds
     through the host; layout checksum. Medium.
 13. Sea Life (BryanP-JP19). Host spawns the animals and streams them (decided 2026-11-18).

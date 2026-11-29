@@ -45,6 +45,7 @@ namespace SailwindCoop
     [BepInDependency("com.skeptic043.sailwind.shipshuffle", BepInDependency.DependencyFlags.SoftDependency)]   // Ship Shuffle
     [BepInDependency("com.raddude.betterfishing", BepInDependency.DependencyFlags.SoftDependency)]   // Better Fishing
     [BepInDependency("com.TheOriginOfAllEvil.ShatteredSeas", BepInDependency.DependencyFlags.SoftDependency)]   // Shattered Seas
+    [BepInDependency("com.TheOriginOfAllEvil.riverSloop", BepInDependency.DependencyFlags.SoftDependency)]   // Shattered Seas small boat
     [BepInDependency("com.yourname.sailwind.sealifeplugin", BepInDependency.DependencyFlags.SoftDependency)]   // Sea Life
     [BepInDependency("com.terraincognita", BepInDependency.DependencyFlags.SoftDependency)]   // Terra Incognita
     [BepInDependency("com.skeptic043.sailwind.helmvr", BepInDependency.DependencyFlags.SoftDependency)]   // HelmVR

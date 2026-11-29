@@ -30,7 +30,7 @@ namespace SailwindCoop.Compat
     /// No join gate segment: VR is one player's way of playing and changes nothing the crew has to match.
     ///
     /// Not covered: co-op's own panels (friends, messages, join progress) are drawn on the screen, which in a
-    /// headset means the desktop window and not the view. Read at 0.10.4.
+    /// headset means the desktop window and not the view. Read at 0.10.4, checked against 0.11.0.
     /// </summary>
     public sealed class HelmVRCompat : CompatModule
     {

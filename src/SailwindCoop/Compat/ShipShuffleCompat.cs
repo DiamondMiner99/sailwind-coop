@@ -20,8 +20,13 @@ namespace SailwindCoop.Compat
     /// A bought boat lets go of its berth by itself on every machine: the mod's hold and its placement guard both
     /// stop when the boat reads as purchased, which co-op's ownership sync sets.
     ///
+    /// From 1.0.4 the mod can also give boats missing from a save's roster a berth of their own on load
+    /// ("Shuffle newly added boats"), and writes those berths into the same record. The host's record already
+    /// holds the host's picks, so a guest drops its own roster before applying the host's: the mod then records
+    /// this machine's boats as the roster and finds none new, and does not pick berths of its own.
+    ///
     /// Join gate segment SS=version, since a machine without the mod would leave the boats at the stock berths.
-    /// Read at 1.0.3.
+    /// Read at 1.0.4.
     /// </summary>
     public sealed class ShipShuffleCompat : CompatModule
     {
@@ -37,6 +42,7 @@ namespace SailwindCoop.Compat
 
         private MethodInfo _cancel, _applyStored;
         private string _key = "ShipShuffle";
+        private string _rosterKey;   // null before 1.0.4
 
         private string _sent;        // host: last record sent
         private string _applied;     // guest: last record applied
@@ -53,6 +59,8 @@ namespace SailwindCoop.Compat
             _applyStored = lifecycle.GetMethod("ApplyStored", Any, null, Type.EmptyTypes, null);
             var key = store.GetField("Key", Any);
             if (key != null && key.IsLiteral && key.GetRawConstantValue() is string k && k.Length > 0) _key = k;
+            var roster = store.GetField("RosterKey", Any);
+            if (roster != null && roster.IsLiteral && roster.GetRawConstantValue() is string r && r.Length > 0) _rosterKey = r;
             return _cancel != null && _applyStored != null && key != null;
         }
 
@@ -118,6 +126,7 @@ namespace SailwindCoop.Compat
                 return;
             }
             GameState.modData[_key] = text;
+            if (_rosterKey != null) GameState.modData.Remove(_rosterKey);
             _applyStored.Invoke(null, null);
             Plugin.Log.LogInfo($"{Tag} Applied the host's boat berths.");
         }

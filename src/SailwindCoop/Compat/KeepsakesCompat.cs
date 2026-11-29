@@ -31,7 +31,12 @@ namespace SailwindCoop.Compat
     /// each crewmate could take a copy. Only the host places them; when the host picks one up it becomes a
     /// normal item and is announced to the crew. A guest cannot find one; that is the limit of this.
     ///
-    /// Rune stones and their found state stay per machine. Read at 1.0.2.
+    /// Lantern posts (1.1.0) are lamp brackets that keep their height in the item's amount, changed with two keys
+    /// while held. Item sync carries the amount when an item appears or a crewmate joins, not as it changes, so
+    /// a change made by the player holding the post goes out as an amount change. A key press while a crewmate
+    /// holds the post (the crew's held items read as held here too) is put back.
+    ///
+    /// Rune stones and their found state stay per machine. Read at 1.1.0.
     /// </summary>
     public sealed class KeepsakesCompat : CompatModule
     {
@@ -49,7 +54,8 @@ namespace SailwindCoop.Compat
 
         private Type _standType, _lampType, _rackType, _incenseType;
         private FieldInfo _standItem, _standSince, _lampItem, _lampGrip, _lampSince, _rackItems, _rackSince, _mjolnirDistance;
-        private MethodInfo _lampGripOf, _toggle, _callStorm, _place, _markFound;
+        private MethodInfo _lampGripOf, _toggle, _callStorm, _place, _markFound, _lampLateUpdate;
+        private FieldInfo _isPost;   // null before 1.1.0
         private PropertyInfo _lit;
 
         private readonly Dictionary<int, int[]> _syncedHold = new Dictionary<int, int[]>();
@@ -86,6 +92,11 @@ namespace SailwindCoop.Compat
             _rackSince = _rackType.GetField("desde", Any);
             _lit = _incenseType.GetProperty("Encendido", Any);
             _toggle = _incenseType.GetMethod("Alternar", Any, null, Type.EmptyTypes, null);
+            _isPost = _lampType.GetField("esPoste", Any);
+            if (_isPost != null && _isPost.FieldType == typeof(bool))
+                _lampLateUpdate = _lampType.GetMethod("ExtraLateUpdate", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
+                    null, Type.EmptyTypes, null);
+            else _isPost = null;
 
             // Optional: each of these switches one feature off when missing, with the rest still shared.
             if (mjolnir != null)
@@ -119,6 +130,34 @@ namespace SailwindCoop.Compat
                 harmony.Patch(_markFound, postfix: new HarmonyMethod(typeof(KeepsakesCompat), nameof(FoundPostfix)));
             }
             else Plugin.Log.LogWarning($"{Tag} The hidden item code did not resolve; each crewmate may find their own copy of a hidden item.");
+            if (_lampLateUpdate != null)
+                harmony.Patch(_lampLateUpdate, prefix: new HarmonyMethod(typeof(KeepsakesCompat), nameof(PostHeightPrefix)),
+                    postfix: new HarmonyMethod(typeof(KeepsakesCompat), nameof(PostHeightPostfix)));
+            else if (_isPost != null)
+                Plugin.Log.LogWarning($"{Tag} The lantern post code did not resolve; a post's height shows for the crew only after a rejoin.");
+        }
+
+        // === Lantern post height ===
+
+        private static void PostHeightPrefix(ShipItem __instance, out float __state)
+        {
+            __state = __instance != null ? __instance.amount : 0f;
+        }
+
+        private static void PostHeightPostfix(ShipItem __instance, float __state)
+        {
+            if (__instance == null || __instance.amount == __state) return;
+            var self = _self;
+            if (self == null || !self.InSession || self._isPost == null) return;
+            var items = ItemSyncManager.Instance;
+            if (items == null || items.IsApplyingRemoteState) return;
+            try
+            {
+                if (!(self._isPost.GetValue(__instance) is bool post) || !post) return;
+                if (items.IsRemoteHeld(__instance)) { __instance.amount = __state; return; }
+                items.OnLocalItemAmountChanged(__instance);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"{self.Tag} Could not send a lantern post's height: {e.Message}"); }
         }
 
         // === Hidden items ===

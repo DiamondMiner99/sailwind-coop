@@ -31,7 +31,7 @@ namespace SailwindCoop.Compat
     /// dirties its own copy, as it does with the base game's dirt), and rain into the hull (the host owns the
     /// water level).
     ///
-    /// Join gate segment BS=version: both ends need the same nine storms in the same order. Read at 1.2.4.
+    /// Join gate segment BS=version: both ends need the same nine storms in the same order. Read at 1.2.4, checked against 1.2.5.
     /// </summary>
     public sealed class BetterStormCompat : CompatModule
     {

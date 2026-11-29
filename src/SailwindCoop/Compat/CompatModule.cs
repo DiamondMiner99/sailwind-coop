@@ -232,6 +232,7 @@ namespace SailwindCoop.Compat
             Add(new TerraIncognitaCompat());       // 11
             Add(new SeaLifeCompat());              // 12
             Add(new HelmVRCompat());               // 13
+            Add(new ShatteredSeasSmallCompat());   // 14
             foreach (var m in _all) m.Init(config);
         }
 
