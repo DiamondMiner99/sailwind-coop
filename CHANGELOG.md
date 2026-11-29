@@ -14,6 +14,49 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 > Where a release is marked **"all players must update"**, the network format changed:
 > every crew member must install that version (or newer) or sessions will fail/desync.
 
+## v0.7.0 - 2026-11-29
+
+> Built for Sailwind 0.41. **Sailwind Player Model v0.2.2** is included in the zip and installs
+> alongside co-op; co-op needs it. None of this release has been played in a live session yet.
+
+### Added
+
+- **Thirteen more mods work in co-op.** These have to be the same version on every machine, or on
+  none:
+  - Better Storm: guests take the host's storms, where they are, which are switched on and which
+    are awake.
+  - Better Fishing: a sealed crate is sealed for the whole crew.
+  - Ship Shuffle: guests get the host's shuffled boat berths.
+  - Terra Incognita: guests build the host's islands, and forage is shared.
+  - Shattered Seas.
+
+  These are not checked at join:
+  - TimeScale: guests take the host's day speed.
+  - Alarm Clock: alarm times are shared, and an alarm wakes a crew sleep.
+  - Sail Customization: sail paint is shared with the crew, custom pictures included.
+  - Hanging Hammocks: a hung hammock hangs in the same place and at the same height for everyone.
+  - Sailor's Keepsakes: stands, the sword rack, the lamp bracket and incense look the same for the
+    whole crew, and Mjolnir calls the host's storm.
+  - Throwing Hooks: an item pulled in on a thrown hook moves for the whole crew, and a harpooned
+    fish exists for everyone.
+  - Sea Life: the crew sees the host's sea animals.
+  - HelmVR: a VR player's wheel, winches and held item are shared with the crew.
+- **Name tags hide behind walls and over a crouched crewmate.** Two settings in `[Coop]`,
+  `NameTagOcclusion` and `NameTagHideWhenCrouched`, both on by default.
+- **Item mods only one player has.** A player can join a crew that lacks one of their item mods, or
+  has one they lack, with a warning naming the mod. Its items do not appear for the player without
+  it. A join is refused only when the same item slot means two different things on two machines.
+- The Friends screen, the message panel, the join screen and the host link notice match the
+  character screen and follow its UI scale.
+
+### Known issues
+
+- With HelmVR, a player holds one item at a time in a session, and co-op's panels show on the
+  desktop window, not in the headset.
+- Sea Life animals appear around the host only.
+- The Shattered Seas boat itself has not been checked in co-op.
+- None of this release has been played in a live session yet.
+
 ## v0.6.1 - 2026-11-24
 
 > Built for Sailwind 0.41, and needs it. **Sailwind Player Model v0.2.1** is included in the zip and

@@ -50,6 +50,16 @@ namespace SailwindCoop.Player
         private Vector3 _tagBaseLocalPos;
         private bool _tagPlaced;
 
+        // (v0.7.0) The tag is hidden while something solid stands between the camera and this crewmate, and
+        // while they crouch, each behind its own setting. Hidden by scale, not by switching the renderer off:
+        // Sailwind Hide UI keeps its own list of name tag renderers it disabled and turns them back on.
+        private bool _tagHidden;
+        private bool _sightBlocked;
+        private float _nextSightCheck;
+        private static readonly RaycastHit[] SightHits = new RaycastHit[16];
+        // Everything but Ignore Raycast, Water and UI.
+        private const int SightMask = ~((1 << 2) | (1 << 4) | (1 << 5));
+
         // Latest received crouch amount (0..1) and vertical look angle (degrees, positive = looking UP).
         // Both are eased inside SyntyBody, which is what lets a 20Hz byte-quantized stream look smooth.
         private float _targetCrouch01;
@@ -261,6 +271,7 @@ namespace SailwindCoop.Player
             if (_nameTagObject != null)
             {
                 _nameTagObject.transform.localScale = Vector3.one;
+                _tagHidden = false;
                 _tagBaseLocalPos = new Vector3(0f, 2.0f, 0f);
                 _nameTagObject.transform.localPosition = _tagBaseLocalPos;
             }
@@ -678,7 +689,65 @@ namespace SailwindCoop.Player
                 // at standing height over a crouched crewmate.
                 if (_nameTagObject != null && _tagPlaced)
                     _nameTagObject.transform.localPosition = _tagBaseLocalPos + _body.BodyOffset;
+                UpdateTagVisibility();
             }
+        }
+
+        private void UpdateTagVisibility()
+        {
+            if (_nameTagObject == null) return;
+            bool hide = false;
+            try
+            {
+                bool occlusion = Plugin.NameTagOcclusionConfig != null && Plugin.NameTagOcclusionConfig.Value;
+                if (Plugin.NameTagHideCrouchedConfig != null && Plugin.NameTagHideCrouchedConfig.Value && _targetCrouch01 > 0.5f)
+                    hide = true;
+                else if (occlusion && _tagPlaced)
+                {
+                    if (Time.unscaledTime >= _nextSightCheck)
+                    {
+                        _nextSightCheck = Time.unscaledTime + 0.1f;
+                        _sightBlocked = SightBlocked();
+                    }
+                    hide = _sightBlocked;
+                }
+                if (!occlusion) _sightBlocked = false;
+            }
+            catch { hide = false; }
+            if (hide == _tagHidden) return;
+            _tagHidden = hide;
+            _nameTagObject.transform.localScale = hide ? Vector3.zero : Vector3.one;
+        }
+
+        /// <summary>
+        /// True when neither the head nor the chest of this crewmate can be seen from the camera. Two points,
+        /// so someone looking over a rail or around a mast still gets their tag.
+        /// </summary>
+        private bool SightBlocked()
+        {
+            var cam = Camera.main;
+            if (cam == null) return false;
+            Vector3 eye = cam.transform.position;
+            // The tag floats a quarter meter above the top of the head.
+            Vector3 tag = _nameTagObject.transform.position;
+            return RayBlocked(eye, tag + Vector3.down * 0.4f) && RayBlocked(eye, tag + Vector3.down * 0.9f);
+        }
+
+        private bool RayBlocked(Vector3 eye, Vector3 target)
+        {
+            Vector3 to = target - eye;
+            float dist = to.magnitude;
+            if (dist < 1f) return false;
+            int n = Physics.RaycastNonAlloc(eye, to / dist, SightHits, dist, SightMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var hit = SightHits[i];
+                // What the local player holds or stands in, and what this crewmate holds or is made of.
+                if (hit.distance < 0.5f || dist - hit.distance < 0.6f) continue;
+                if (hit.collider == null || hit.collider.transform.IsChildOf(_remotePlayerObject.transform)) continue;
+                return true;
+            }
+            return false;
         }
 
     }

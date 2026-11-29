@@ -10,6 +10,7 @@ Last updated: 2026-11-24.
 
 | Mod | Version | Date | What |
 |-----|---------|------|------|
+| Co-op | v0.7.0 | 2026-11-29 | Mod compat round 2: TimeScale, Better Storm, Alarm Clock, Sail Customization, Hanging Hammocks, Sailor's Keepsakes, Throwing Hooks, Ship Shuffle, Better Fishing, Shattered Seas, Sea Life, Terra Incognita, HelmVR; softer item list check; name tag occlusion and crouch settings; menu pass on SailwindUi. Never played. Bundles Player Model v0.2.2 |
 | Co-op | v0.6.1 | 2026-11-24 | Sailwind 0.41: boat paint, floating items at sea, dirt and cleaning on every boat surface, and ropes auto-tied to a bollard reach the crew; save guard for the lost-saves report; crate unseal and load-timeout fixes. New packet 249, 239 to 248 still undefined. Never played. Bundles Player Model v0.2.1 |
 | Player Model | v0.2.1 | 2026-11-24 | Patterns from pictures in a folder (up to 16), Hand Over Hand haul pose (inactive without that mod), Sailwind 0.41. main and tag `b1d0ef9`, DLL md5 `b8a925c1`. Not played |
 | Co-op | v0.6.0 | 2026-11-14 | Postal Expansion, Sail Damage, MusicMod, Viking Horn, HooksHangMore and FurstMate compat, anchor carry sync, stale carry recovery, frame-rate independent needs, fishing bobber, invites in the Friends screen. Sailwind 0.40.1. Never played. Bundles Player Model v0.2.0 |
@@ -259,15 +260,103 @@ the first grab of a session. The repo has uncommitted work in progress from anot
 
 ## Next up, in order
 
-**Player Model: custom clothing and custom patterns (next item, asked 2026-11-14, not started).**
-- Custom clothing as separate expansion mods. Player Model needs a public API that finds installed packs and reads them:
-  new part variants per slot (hat, torso, legs and so on) that the Parts tab lists beside the game's own. Open questions
-  to settle before building: the pack format (an asset bundle of meshes skinned to the Synty rig, plus a manifest),
-  whether new meshes can use the game's palette and masks so colors and patterns work on them, how a look string names a
-  pack part so co-op crewmates without the pack fall back to a stock part, and what a pack author needs (a template Unity
-  project or a guide).
-- Custom patterns, probably first since it is smaller: a pattern from an image file in a folder, tiled the way the
-  built-in ones are placed. Same fallback question for crewmates who lack the image.
+**Co-op v0.7.0: mod compatibility, round 2 (PUBLISHED 2026-11-29; the notes below are kept for the v0.8.0 work).** Design in
+`docs/plans/2026-11-18-v070-mod-compat-round-2.md`. Build order:
+
+Scope set 2026-11-25: the menu pass, the fixes and fourteen mods, small ones first. Sailwind Radio, Shipwright and
+Transport, and Economy Overhaul move to v0.8.0 (below). Changed 2026-11-26: Tent and Plank moves to v0.8.0 to share one
+cargo design with Economy Overhaul; HelmVR and two name tag settings come in. Two pieces of plumbing come before the mods: one shared
+`ModCompat` packet, and a generic parity check on the item slots mods add.
+
+Built so far (2026-11-25, compiled, none of it run in a session): the shared `ModCompat` packet and `CompatModule` base,
+the `ITEMS` join gate segment, the per-sleep rest line in the log, and modules for TimeScale, Better Storm, Alarm Clock,
+Sail Customization, Hanging Hammocks, Sailor's Keepsakes, Throwing Hooks, Ship Shuffle, Better Fishing, Shattered Seas,
+Sea Life and Terra Incognita, plus the startup check for Dizzy Clothesline. Terra Incognita needed one change outside
+its module: a title-screen join now looks up the host's lobby data before loading the stand-in world, only on a machine
+that has the mod, with a four second limit (`TitleJoinManager`).
+
+Added 2026-11-26 (compiled, not run):
+
+- The item list check refuses less. A crew where one side has an item mod the other lacks is let through with a warning
+  naming the mod, and that mod's items do not appear for the player without it. A join is refused when the stock list
+  differs, when a mod both have differs, or when two different mods take the same slots.
+- Name tags hide while something solid is between the camera and the crewmate (`Coop.NameTagOcclusion`) and while the
+  crewmate crouches (`Coop.NameTagHideWhenCrouched`). Both on by default, each player's own setting. Requested by
+  Skeptic043. The sight test is two rays (head and chest) ten times a second against every layer but Ignore Raycast,
+  Water and UI; if an invisible collider turns out to hide tags in the open, that mask is the place to look.
+- HelmVR (Skeptic043, read at 0.10.4). Every place that asked for the one pointer goes through `LocalPointers`, which
+  knows the mouse crosshair and both hands. HelmVR's hand grabs count as the local player holding a wheel or winch
+  (`ExternalGrabs`), a VR guest's steering goes to the host through the guest wheel path, and a guest's vanilla `Lock()`
+  is sent. No join gate segment.
+
+Menu pass, built 2026-11-26 (compiled, not run): the Friends screen, the message panel, the join screen and the host
+link label draw with Player Model's `SailwindUi` and follow the UI scale. Co-op now requires Player Model 0.2.2
+(`BepInDependency` with a minimum version). Player Model v0.2.2 is on its `dev` branch (`86c191d` kit, `153ba4a` the
+on-screen message when Sailwind LAN Co-op kept co-op from loading), not tagged. Its Release DLL, which co-op builds
+against and bundles, also holds an uncommitted swim rework from that working tree; decide before the release whether
+that ships.
+
+Nothing in the v0.7.0 scope is left to build.
+
+HelmVR limits, for v0.8.0:
+
+- One held item per player in a session. The crew's picture of a player has one held item slot (position stream, arm
+  pose, stale carry sweep), so a second-hand grab while the first hand is full is refused. Two-handed carrying needs
+  that slot keyed by item, which is a change through `ItemSyncManager` and the body.
+- Co-op's panels are drawn on the screen, which in a headset is the desktop window. In-headset panels need the UI kit
+  to draw to a surface in the world and take the laser as a mouse.
+- The crew sees a VR player as a standing body with one arm pose; hands and head tilt are not sent.
+- Hold-to-push controls (boat push, sail push) are read from the game's click fields, which HelmVR does not set.
+
+Cut from what the plan described: Throwing Hooks shows the crew the pulled item but not the flying tool or the rope;
+Keepsakes' hidden items are placed by the host only, so a guest cannot find one; Shattered Seas has a gate segment and a
+log line describing its boat, because its bundle was not available to inspect; Sea Life animals appear around the host
+only; Terra Incognita's pond stock and wreck mast angles stay per machine, and its layout check after the join warns
+instead of refusing. The Sea Life installed on the dev machine is 0.0.1 from 2024, so that module was written from the 0.1.20 source
+alone and switches itself off against the old one.
+
+0. Menu pass. Player Model v0.2.2 makes the character screen's styles public as a shared kit; the Friends screen, the
+   message panel, the join screen and the host link label draw with it and follow the UI scale. Co-op requires Player
+   Model 0.2.2. The pause menu scroll stays as it is.
+
+1. TimeScale (NANDbrew). Guests take the host's day speed. Tiny.
+2. BetterStorm (DogEggz). Guests stop moving its storms themselves. Small.
+3. Alarm Clock (Skeptic043). Alarm settings shared; an alarm wake goes through the crew wake. Small.
+4. Dizzy Clothesline (foxyv). Already links to co-op by reflection. Keep the names it uses and leave packet ids
+   241 to 248 undefined. Nothing to build.
+5. Sail Customization (FluffyJesus). Sail paint shared the way Sail Damage is, custom pictures sent to the crew. Small.
+6. Hanging Hammocks (FluffyJesus). Hung state, hook points and height shared. Small.
+7. Sailor's Keepsakes (Viking-D-Mike). Stands, racks and incense state shared. Small to medium.
+8. Throwing Hooks (Viking-D-Mike). Throw events, and the thrower owns the pulled item. Medium.
+9. Ship Shuffle (Skeptic043). Host's boat placement to guests. Small to medium.
+10. Better Fishing (bryon82). Crate sealing, catch rolls on the rod holder. Medium.
+11. Shattered Seas Expansion (TheOriginOfAllEvil). One mod boat, last updated 2025-02. A crew runs it on the
+    current game (2026-11-18), so it loads; its boat is not inspected yet.
+12. Terra Incognita (FluffyJesus). Host's island seed and settings to guests before they load; forage, loot and ponds
+    through the host; layout checksum. Medium.
+13. Sea Life (BryanP-JP19). Host spawns the animals and streams them (decided 2026-11-18).
+14. Tent and Plank (DogEggz). Moved to v0.8.0 on 2026-11-26.
+15. HelmVR (Skeptic043). VR play. Added 2026-11-26; see above.
+16. Name tag occlusion and hide when crouched. Added 2026-11-26.
+17. Fixes: the save guard (`8e82d62`, committed), the pander33 on-screen message (in Player Model v0.2.2), the anchor
+    report if a cause is found, and the crewmate sleep bar report (SkyHorse, 2026-11-18, v0.6.0: "friend's sleep bar
+    doesnt seem to be increasing when we sleep"; no cause found by reading, see the plan).
+
+Packets: 239 is one shared `ModCompat` packet for all of these, 240 is held for the radio audio, 241 to 248 stay
+undefined for Dizzy Clothesline. 249 went to boat dirt in v0.6.1, so the next free after this round is 250.
+
+**Co-op v0.8.0: the large mods (moved out of v0.7.0 on 2026-11-25 and 2026-11-26).**
+
+1. Sailwind Radio (Skeptic043). Devices and controls owned by the host, and the host's audio streamed to the crew
+   (decided 2026-11-18). Large. Packet 240.
+2. Shipwright and Transport (DogEggz). Built, stored and self-sailing ships. Large; boats created at runtime may need
+   changes in always-on boat code. Needs a full source read first.
+3. Tent and Plank (DogEggz). Economy Overhaul's tarps, poles, pallets, planks and cargo damage as their own mod.
+   7.4k lines, 78 patches; needs a full read. Built on one cargo condition design shared with Economy Overhaul. Until
+   then the item list check names it when a crew differs.
+4. Economy Overhaul (DogEggz). In six stages; the cargo stage shares the Tent and Plank design. Needs a full source
+   read first.
+5. HelmVR, second pass: two-handed carrying, in-headset panels, hands and head on the crew's view of a VR player.
 
 Clash check against pander33's SailwindCoop, done 2026-11-04 by reading its source (v0.7.1, MIT). Not run together.
 It is already on Thunderstore as `pander33-SailwindCoop` (692 downloads), GUID `com.sailwind.coop`.
@@ -374,12 +463,6 @@ Crewmates' hands on tables (`SetSeatTable`, added by Player Model 0.1.6) moves w
   allowance, even split, percentage. Two ways in: per-player buckets behind the host wallet, or just
   the role plus a permission gate on big spends. Either way, first audit every spend and income path;
   the onsen bath (island 39, Emerald Archipelago) is a known unrouted spend, so a guest bathes free.
-- **Economy Overhaul** (DogEggz01/EconomyOverhaul). Not supported, asked 2026-11-14. It replaces the market co-op syncs
-  with its own daily simulation and adds visible NPC trader ships, loans, ship renting, a trade office with hired traders,
-  cargo water damage and fragile goods, new items (tarps, poles, planks, pallets) and reworked cargo missions. All of it
-  would run separately on each machine today. Needs the host to own and stream the whole economy state, the trader ships
-  synced like NPC boats, and guest actions (loans, rentals, hires, bulk trades) routed to the host. Larger than FurstMate
-  and Postal Expansion together. Read its source before scoping.
 - HMS Leopard cannon fire. Cosmetic-only broadcast, same shape as the bell.
 - Cold-launch invite auto-join. Wants its own release.
 - Player Model on Thunderstore, so r2modman users stop importing by hand.

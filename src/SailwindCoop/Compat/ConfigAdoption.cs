@@ -59,6 +59,33 @@ namespace SailwindCoop.Compat
         }
 
         /// <summary>
+        /// (v0.7.0) The same, for an entry of any type, from its serialized form. Returns the entry's own
+        /// serialized value from before the write, to put back when the session ends, or null when the entry
+        /// already had that value or the write failed.
+        /// </summary>
+        public static string SetSerializedWithoutSaving(ConfigEntryBase entry, string serialized)
+        {
+            if (entry == null || serialized == null) return null;
+            string own = entry.GetSerializedValue();
+            if (own == serialized) return null;
+            var file = entry.ConfigFile;
+            if (file != null && !_suppressed.ContainsKey(file))
+            {
+                _suppressed[file] = file.SaveOnConfigSet;
+                file.SaveOnConfigSet = false;
+                Plugin.Log.LogInfo($"[Compat] Config auto-save held OFF for '{file.ConfigFilePath}' while host " +
+                    "settings are borrowed; restored when the co-op session ends.");
+            }
+            try { entry.SetSerializedValue(serialized); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"[Compat] Could not borrow '{entry.Definition.Key}': {e.Message}");
+                return null;
+            }
+            return own;
+        }
+
+        /// <summary>
         /// Restore auto-save on every file we suppressed. MUST run AFTER the modules have put the player's own
         /// values back - otherwise the restore itself is the write that persists the borrowed state.
         /// Idempotent, and never throws: teardown must continue even if one file fails.

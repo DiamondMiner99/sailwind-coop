@@ -44,7 +44,6 @@ namespace SailwindCoop.Sync
         private static readonly Dictionary<Anchor, RemoteCarry> _carried = new Dictionary<Anchor, RemoteCarry>();
         private static readonly List<Anchor> _endScratch = new List<Anchor>();
 
-        private static GoPointer _pointer;
         private static Anchor _localHeld;
         private static float _nextCarrySend;
         private static float _nextHostRefresh;
@@ -60,7 +59,6 @@ namespace SailwindCoop.Sync
                 if (kvp.Key != null) Restore(kvp.Key);
             _carried.Clear();
             _localHeld = null;
-            _pointer = null;
             _nextCarrySend = 0f;
             _nextHostRefresh = 0f;
         }
@@ -83,8 +81,7 @@ namespace SailwindCoop.Sync
 
         private static void TickLocalCarry(float now)
         {
-            if (_pointer == null) _pointer = Object.FindObjectOfType<GoPointer>();
-            var held = _pointer != null ? _pointer.GetHeldItem() as Anchor : null;
+            var held = Compat.LocalPointers.HeldItem() as Anchor;
 
             if (held != _localHeld)
             {

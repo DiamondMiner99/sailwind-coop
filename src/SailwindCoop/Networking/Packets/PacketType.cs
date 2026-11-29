@@ -369,8 +369,14 @@ namespace SailwindCoop.Networking.Packets
         // FurstMate's pets: host world, poses and events -> all; a guest's requests -> host. See FurstMateCompat.
         FurstMate = 238,
 
-        // 239 and 240 are reserved for planned packets. 241 to 248 must stay undefined: another mod takes the
-        // first free id in that range for its own packet.
+        // (v0.7.0) One packet for every compat module built on Compat.CompatModule. Body: module id (byte), kind
+        // (byte), then the module's own payload. The type is one byte and the ids were running out.
+        ModCompat = 239,                 // Any direction; each module says who relays
+
+        // 240 is held for the Sailwind Radio audio stream.
+        //
+        // 241 to 248 MUST STAY UNDEFINED. Dizzy Clothesline (foxyv) shares its lines in co-op by taking the first
+        // id in that range that Enum.IsDefined says this enum does not have. Defining one of them here breaks it.
 
         // (0.41) Dirt on a boat's surfaces besides the main hull, which the join snapshot does not carry. Body:
         // boatName (string), count (byte), then per surface: index into SaveableObject.extraCleanables (byte),

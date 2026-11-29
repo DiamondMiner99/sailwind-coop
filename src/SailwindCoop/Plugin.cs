@@ -18,7 +18,8 @@ namespace SailwindCoop
     // nothing to animate. It ships inside the co-op download, so a player should never see this refuse -
     // but if the file is missing, BepInEx says so plainly instead of throwing a type-load error out of
     // whichever class touched it first.
-    [BepInDependency(SailwindPlayerModel.Plugin.PluginGuid, BepInDependency.DependencyFlags.HardDependency)]
+    // (v0.7.0) 0.2.2 is the first with SailwindUi, which every panel here draws with.
+    [BepInDependency(SailwindPlayerModel.Plugin.PluginGuid, "0.2.2")]
     [BepInDependency(Compat.SECompat.SEGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Compat.SCFCompat.SCFGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Compat.NANDTweaksCompat.NTGuid, BepInDependency.DependencyFlags.SoftDependency)]
@@ -32,6 +33,21 @@ namespace SailwindCoop
     [BepInDependency(Compat.FurstMateCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     // Loads Postal Expansion first, so co-op's guest mission prefixes say HarmonyBefore it (MissionPatches).
     [BepInDependency(Compat.PostalExpansionCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+    // (v0.7.0) The mods served by Compat.CompatModule. A module reads its mod's plugin instance when co-op starts,
+    // so each of them has to load first. These must match the Guid of the module.
+    [BepInDependency("com.nandbrew.SWTimeScale", BepInDependency.DependencyFlags.SoftDependency)]   // TimeScale
+    [BepInDependency("DogEggz.BetterStorm", BepInDependency.DependencyFlags.SoftDependency)]   // Better Storm
+    [BepInDependency("com.skeptic043.sailwind.alarmclock", BepInDependency.DependencyFlags.SoftDependency)]   // Alarm Clock
+    [BepInDependency("fluffyjesus.sailwind.sailemblems", BepInDependency.DependencyFlags.SoftDependency)]   // Sail Customization
+    [BepInDependency("fluffyjesus.sailwind.hanginghammock", BepInDependency.DependencyFlags.SoftDependency)]   // Hanging Hammocks
+    [BepInDependency("com.vikingdmike.adornosmod", BepInDependency.DependencyFlags.SoftDependency)]   // Sailor's Keepsakes
+    [BepInDependency("vikingdmike.grapplinghook", BepInDependency.DependencyFlags.SoftDependency)]   // Throwing Hooks
+    [BepInDependency("com.skeptic043.sailwind.shipshuffle", BepInDependency.DependencyFlags.SoftDependency)]   // Ship Shuffle
+    [BepInDependency("com.raddude.betterfishing", BepInDependency.DependencyFlags.SoftDependency)]   // Better Fishing
+    [BepInDependency("com.TheOriginOfAllEvil.ShatteredSeas", BepInDependency.DependencyFlags.SoftDependency)]   // Shattered Seas
+    [BepInDependency("com.yourname.sailwind.sealifeplugin", BepInDependency.DependencyFlags.SoftDependency)]   // Sea Life
+    [BepInDependency("com.terraincognita", BepInDependency.DependencyFlags.SoftDependency)]   // Terra Incognita
+    [BepInDependency("com.skeptic043.sailwind.helmvr", BepInDependency.DependencyFlags.SoftDependency)]   // HelmVR
     // pander33's Sailwind LAN Co-op. A mod manager keeps the two in separate folders, so both would load and patch the
     // same game methods. BepInEx checks this before loading either assembly, which matters because both are named
     // SailwindCoop with a type SailwindCoop.Plugin. It logs the reason and skips this plugin; the other is untouched.
@@ -50,7 +66,7 @@ namespace SailwindCoop
         // invalid") and skip it entirely. The "alpha" status lives as prose in the README/INSTALL only.
         // Must be a valid System.Version (BepInPlugin parses it) - no "-dev"/suffix or the plugin fails to
         // load.
-        public const string PluginVersion = "0.6.1";
+        public const string PluginVersion = "0.7.0";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
@@ -129,6 +145,9 @@ namespace SailwindCoop
         // BOTH the version gate and the mod gate was too blunt with six gated mods. Off by default.
         // Checked on BOTH sides, so both peers must enable it to actually play mismatched.
         public static ConfigEntry<bool> AllowModMismatchConfig { get; private set; }
+        public static ConfigEntry<bool> ItemParityGateConfig { get; private set; }
+        public static ConfigEntry<bool> NameTagOcclusionConfig { get; private set; }
+        public static ConfigEntry<bool> NameTagHideCrouchedConfig { get; private set; }
 
         // (v0.3.0) DEBUG: preview of the co-op message panel. The panel only ever appears on a failed join,
         // so without this the only way to check that it is readable is to arrange a real mismatched session
@@ -494,6 +513,15 @@ namespace SailwindCoop
             AllowModMismatchConfig = Config.Bind("Coop", "AllowModMismatch", false,
                 "Let players whose GAMEPLAY MOD SET differs from the host's join anyway (warning instead of refusal). Covers Shipyard Expansion, Sail Collision Fix, NAND Tweaks simulation options, Deep Ports (including its terrain bundle), Towable Boats and HMS Leopard. Mixed mod sets desync physics, terrain and rigs - leave this off unless you know exactly what differs. Both the host and the mismatched guest must enable it.");
 
+            ItemParityGateConfig = Config.Bind("Coop", "ItemParityGate", true,
+                "Compare the game's item list between the host and the joining player. A join is refused when the same item slot holds different items on the two machines (two item mods using the same slots, or different versions of one), because an item would turn into something else on the way across. When one side only has an item mod the other lacks, the join goes ahead with a warning and that mod's items do not appear for the player without it. Both the host and the joining player must use the same value.");
+
+            NameTagOcclusionConfig = Config.Bind("Coop", "NameTagOcclusion", true,
+                "Hide a crewmate's name tag while something solid (a hull, a wall, a mast) is between you and them. Each player sets this for their own view.");
+
+            NameTagHideCrouchedConfig = Config.Bind("Coop", "NameTagHideWhenCrouched", true,
+                "Hide a crewmate's name tag while they are crouched. Each player sets this for their own view.");
+
             PreviewMessagePanelConfig = Config.Bind("Debug", "PreviewMessagePanel", false,
                 "DEBUG / UI CHECK ONLY. Shows a SAMPLE of the co-op message panel - the 'your mods differ from the host's' screen - shortly after launch, and binds a key to re-show it, so its readability can be checked without arranging a real mismatched join. The sample is built from YOUR actual installed mods with a few differences invented, so it reads at real length with real names; it is clearly labelled as a preview, no join is attempted and nothing is changed. Off by default and has no effect on real sessions either way.");
 
@@ -521,6 +549,7 @@ namespace SailwindCoop
                 Compat.VikingHornCompat.ApplyPatches(_harmony);
                 Compat.SailDamageCompat.ApplyPatches(_harmony);
                 Compat.FurstMateCompat.ApplyPatches(_harmony);
+                Compat.CompatModules.ApplyPatches(_harmony);
                 Log.LogInfo($"Harmony patches applied successfully");
             }
             catch (System.Exception ex)
@@ -1176,13 +1205,23 @@ namespace SailwindCoop
                     // runtime-applicable settings for the session instead and let the join proceed. Only
                     // converges when EVERY differing segment was fixable, so a genuine incompatibility still
                     // refuses (see CompatRegistry.TryReconcileWith). Undone on session teardown.
-                    if (hostMods != ourMods && Compat.CompatRegistry.TryReconcileWith(hostMods))
+                    if (!Compat.CompatRegistry.TokensCompatible(hostMods, ourMods) && Compat.CompatRegistry.TryReconcileWith(hostMods))
                     {
                         ourMods = Compat.CompatRegistry.ModSignature;
                         Notify("Matched the host's mod settings for this session (your own settings are restored when you leave).", 8f);
                     }
 
-                    if (hostMods != ourMods)
+                    // (v0.7.0) Let through with item lists that differ: one side has an item mod the other
+                    // lacks. Say which, once, and carry on.
+                    if (hostMods != ourMods && Compat.CompatRegistry.TokensCompatible(hostMods, ourMods))
+                    {
+                        var itemLines = Compat.CompatRegistry.ItemDifferenceLines(hostMods, ourMods);
+                        foreach (var line in itemLines) Log.LogWarning("[MODS] " + line);
+                        if (itemLines.Count == 1) Notify(itemLines[0], 10f);
+                        else if (itemLines.Count > 1) Notify($"{itemLines.Count} item mods differ from the host's. Their items will be missing on one side; the list is in the log.", 10f);
+                    }
+
+                    if (!Compat.CompatRegistry.TokensCompatible(hostMods, ourMods))
                     {
                         string modsMsg = "Mod set mismatch - " +
                             Compat.CompatRegistry.DescribeMismatch(hostMods, ourMods) +
@@ -1253,6 +1292,21 @@ namespace SailwindCoop
                             LobbyManager.LeaveLobby();
                             return;
                         }
+                    }
+                }
+
+                // (v0.7.0) A compat module's own reason this machine cannot join as it stands. A join that loaded the
+                // stand-in world was checked before that load (TitleJoinManager); this covers a join from a
+                // world already loaded.
+                if (!IsHost && SaveSlots.currentSlot != CoopSave.PhantomSlot)
+                {
+                    var moduleRefusal = Compat.CompatModules.JoinRefusalLines(key => LobbyManager.GetLobbyData(key));
+                    if (moduleRefusal.Count > 0)
+                    {
+                        foreach (var line in moduleRefusal) Log.LogError("[MODS] cannot join: " + line);
+                        UI.CoopMessagePanel.Show("Cannot join this crew yet", moduleRefusal);
+                        LobbyManager.LeaveLobby();
+                        return;
                     }
                 }
 
@@ -1498,7 +1552,9 @@ namespace SailwindCoop
                 bool versionMatch = version == PluginVersion;
                 // Opaque token, exact equality only - never parse it (it can carry a "/noSailData"
                 // or "/noSync" suffix precisely so those cases mismatch and get refused).
-                bool modsMatch = guestMods == Compat.CompatRegistry.ModSignature;
+                // (v0.7.0) Still never parsed here: CompatRegistry decides, and the only difference it lets
+                // through is an item mod one side lacks.
+                bool modsMatch = Compat.CompatRegistry.TokensCompatible(Compat.CompatRegistry.ModSignature, guestMods);
                 bool match = versionMatch && modsMatch;
                 bool allow = (versionMatch || (AllowVersionMismatchConfig != null && AllowVersionMismatchConfig.Value))
                           && (modsMatch || (AllowModMismatchConfig != null && AllowModMismatchConfig.Value));
@@ -1523,6 +1579,14 @@ namespace SailwindCoop
                         ? $"{guestName} {what} - allowed by config; expect desyncs."
                         : $"{guestName} {what} - refused. {fix}", 10f);
                     Log.LogWarning($"[VERSION] {guestName} ({sender}) version {version} mods [{guestMods}] vs host {PluginVersion} [{Compat.CompatRegistry.ModSignature}]: {(allow ? "ALLOWED by config" : "REFUSED")}");
+                }
+
+                if (modsMatch && guestMods != Compat.CompatRegistry.ModSignature)
+                {
+                    var itemLines = Compat.CompatRegistry.ItemDifferenceLines(Compat.CompatRegistry.ModSignature, guestMods, weAreTheHost: true);
+                    foreach (var line in itemLines) Log.LogWarning($"[MODS] {guestName}: {line}");
+                    if (itemLines.Count == 1) Notify($"{guestName}: {itemLines[0]}", 10f);
+                    else if (itemLines.Count > 1) Notify($"{guestName} has {itemLines.Count} item mod differences. Those items will be missing on one side; the list is in the log.", 10f);
                 }
 
                 // Ack BEFORE any revoke, or the refusal could never reach the guest.
@@ -1836,6 +1900,11 @@ namespace SailwindCoop
             NetworkManager.RegisterHandler(PacketType.FurstMate, (sender, reader) =>
             {
                 Compat.FurstMateCompat.OnPacket(reader, sender);
+            });
+
+            NetworkManager.RegisterHandler(PacketType.ModCompat, (sender, reader) =>
+            {
+                Compat.CompatModules.OnPacket(sender, reader);
             });
 
             NetworkManager.RegisterHandler(PacketType.SailDamage, (sender, reader) =>
@@ -2463,6 +2532,7 @@ namespace SailwindCoop
                 Compat.HooksHangMoreCompat.ResyncTo(sender);
                 Compat.SailDamageCompat.ResyncTo(sender);
                 Compat.FurstMateCompat.ResyncTo(sender);
+                Compat.CompatModules.ResyncTo(sender);
                 // Carrier cargo arrives in the snapshot as plain world items; tuck it back into the
                 // port cargo carriers (v0.2.29 cargo transport sync).
                 ItemSyncManager?.ResyncCargoCarriersTo(sender);

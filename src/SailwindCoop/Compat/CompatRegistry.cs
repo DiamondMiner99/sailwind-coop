@@ -42,6 +42,9 @@ namespace SailwindCoop.Compat
             // Not a segment: the host's pets are built on each guest from the host's state.
             FurstMateCompat.Init();
             PostalExpansionCompat.Init();
+            // (v0.7.0) Everything on the shared ModCompat packet.
+            CompatModules.InitAll(Plugin.Instance.Config);
+            DizzyClotheslineContract.Check();
             _cached = null;
             // The report-only manifest is built from the chainloader, not from these modules, but it shares
             // their lifetime and the same "never freeze a premature read" hazard, so it is reset here too.
@@ -52,26 +55,84 @@ namespace SailwindCoop.Compat
         {
             get
             {
-                if (_cached != null) return _cached;
-                var parts = new List<string>
+                if (_cached == null)
                 {
-                    SECompat.ModSignature,
-                    SCFCompat.ModSignature,
-                    NANDTweaksCompat.ModSignature,   // always non-empty (vanilla vector when absent)
-                    DeepPortsCompat.ModSignature,
-                    TowableBoatsCompat.ModSignature,
-                    LeopardCompat.ModSignature,
-                    PostalExpansionCompat.ModSignature,   // its cargo items and mission rules need it on both ends
-                };
-                _cached = string.Join(";", parts.Where(p => !string.IsNullOrEmpty(p)));
-                Plugin.Log.LogInfo($"[MODS] Composed mod-set token: [{_cached}]");
-                return _cached;
+                    var parts = new List<string>
+                    {
+                        SECompat.ModSignature,
+                        SCFCompat.ModSignature,
+                        NANDTweaksCompat.ModSignature,   // always non-empty (vanilla vector when absent)
+                        DeepPortsCompat.ModSignature,
+                        TowableBoatsCompat.ModSignature,
+                        LeopardCompat.ModSignature,
+                        PostalExpansionCompat.ModSignature,   // its cargo items and mission rules need it on both ends
+                    };
+                    _cached = string.Join(";", parts.Where(p => !string.IsNullOrEmpty(p)));
+                    Plugin.Log.LogInfo($"[MODS] Composed mod-set token: [{_cached}]");
+                }
+                // (v0.7.0) The item list is read fresh each time: mods fill it at different points of the load,
+                // long after the rest of the token is fixed. It goes last.
+                // (v0.7.0) Module segments are read fresh too: some carry settings that change in the menu.
+                var live = new List<string>();
+                if (_cached.Length > 0) live.Add(_cached);
+                live.AddRange(CompatModules.Segments());
+                string items = ItemParity.Segment;
+                if (string.IsNullOrEmpty(items)) return string.Join(";", live.ToArray());
+                if (items != _lastItems)
+                {
+                    _lastItems = items;
+                    Plugin.Log.LogInfo($"[MODS] Item list segment: [{items}]");
+                }
+                live.Add(items);
+                return string.Join(";", live.ToArray());
             }
+        }
+        private static string _lastItems;
+
+        /// <summary>
+        /// (v0.7.0) The gate. Two tokens pass when they are the same string, or when the only segment that
+        /// differs is the item list and ItemParity says the two lists can share a session (one side has an
+        /// item mod the other lacks, and no slot means two things). Every other segment stays exact equality.
+        /// </summary>
+        public static bool TokensCompatible(string hostToken, string guestToken)
+        {
+            if (hostToken == guestToken) return true;
+            try
+            {
+                var host = Segments(hostToken);
+                var guest = Segments(guestToken);
+                host.TryGetValue(ItemParity.Key, out var hi);
+                guest.TryGetValue(ItemParity.Key, out var gi);
+                if (!ItemParity.Compatible(hi, gi)) return false;
+                host.Remove(ItemParity.Key);
+                guest.Remove(ItemParity.Key);
+                if (host.Count != guest.Count) return false;
+                foreach (var kv in host)
+                    if (!guest.TryGetValue(kv.Key, out var g) || g != kv.Value) return false;
+                return true;
+            }
+            catch { return false; }
         }
 
         /// <summary>
-        /// Human-readable diff of two composed tokens, for refusal messages ONLY (the gate itself
-        /// stays exact string equality). Groups segments by their prefix before '='.
+        /// (v0.7.0) What to tell a player about a join that TokensCompatible let through although the item
+        /// lists differ. Empty when the item lists are the same.
+        /// </summary>
+        public static List<string> ItemDifferenceLines(string hostToken, string ourToken, bool weAreTheHost = false)
+        {
+            try
+            {
+                Segments(hostToken).TryGetValue(ItemParity.Key, out var h);
+                Segments(ourToken).TryGetValue(ItemParity.Key, out var o);
+                if (h == o) return new List<string>();
+                return ItemParity.DescribeDiffLines(h, o, weAreTheHost);
+            }
+            catch { return new List<string>(); }
+        }
+
+        /// <summary>
+        /// Human-readable diff of two composed tokens, for refusal messages ONLY (the gate itself is
+        /// TokensCompatible). Groups segments by their prefix before '='.
         /// </summary>
         public static string DescribeMismatch(string hostToken, string ourToken, bool weAreTheHost = false)
         {
@@ -98,6 +159,7 @@ namespace SailwindCoop.Compat
                 ours.TryGetValue(k, out var o);
                 if (h == o) continue;
                 string name = FriendlyName(k);
+                if (k == ItemParity.Key) { diffs.AddRange(ItemParity.DescribeDiffLines(h, o, weAreTheHost)); continue; }
                 if (h == null) diffs.Add($"{name}: you have it, the host does not. Remove it, or ask them to install it.");
                 else if (o == null) diffs.Add($"{name}: the host has it, you do not. Install it to sail with them.");
                 // Name the actual OPTIONS that differ. "host [NT=b1s0w1f1v1d0] vs you [NT=b0s0w1f1v1d0]" is
@@ -296,7 +358,7 @@ namespace SailwindCoop.Compat
         public static bool TryReconcileWith(string hostToken)
         {
             if (string.IsNullOrEmpty(hostToken)) return false;
-            if (hostToken == ModSignature) return true;
+            if (TokensCompatible(hostToken, ModSignature)) return true;
 
             var host = Segments(hostToken);
             var ours = Segments(ModSignature);
@@ -310,6 +372,8 @@ namespace SailwindCoop.Compat
                 host.TryGetValue(k, out var h);
                 ours.TryGetValue(k, out var o);
                 if (h == o) continue;
+                // (v0.7.0) An item list difference the gate lets through is not something to reconcile.
+                if (k == ItemParity.Key && ItemParity.Compatible(h, o)) continue;
                 // A segment is only reconcilable if BOTH sides have it (a mod one side lacks entirely can
                 // never be fixed at runtime) and the owning module can apply it live.
                 if (h == null || o == null || (k != "NT" && k != "SCF" && k != "SE"))
@@ -327,6 +391,7 @@ namespace SailwindCoop.Compat
                 host.TryGetValue(k, out var h);
                 ours.TryGetValue(k, out var o);
                 if (h == o) continue;
+                if (k == ItemParity.Key) continue;   // passed the check above, nothing to adopt
 
                 bool adopted;
                 switch (k)
@@ -351,7 +416,7 @@ namespace SailwindCoop.Compat
             }
 
             _cached = null; // a segment moved, so the composed token must be re-derived
-            bool ok = ModSignature == hostToken;
+            bool ok = TokensCompatible(hostToken, ModSignature);
             if (!ok)
                 Plugin.Log.LogWarning($"[MODS] Reconcile did not converge: ours [{ModSignature}] vs host [{hostToken}]. Refusing.");
             return ok;
@@ -368,6 +433,7 @@ namespace SailwindCoop.Compat
             NANDTweaksCompat.RestoreLocalVector();
             SCFCompat.RestoreLocalToken();
             SECompat.RestoreLocalRigContract();
+            CompatModules.RestoreSettings();
             // AFTER the restores, never before: releasing auto-save first would make the restore writes
             // themselves flush to disk, persisting exactly what we are trying to undo.
             ConfigAdoption.ReleaseSuppression();
@@ -397,7 +463,7 @@ namespace SailwindCoop.Compat
                 case "TB": return "Towable Boats";
                 case "LEO": return "HMS Leopard";
                 case "PE": return "Postal Expansion";
-                default: return key;
+                default: return CompatModules.FriendlyName(key) ?? key;
             }
         }
     }

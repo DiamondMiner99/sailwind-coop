@@ -33,9 +33,13 @@ namespace SailwindCoop.UI
         /// rather than from the title menu, where there is nothing behind us to restore.</summary>
         private static bool _reopenPauseOnClose;
         private static Vector2 _scroll;
-        private static bool _stylesBuilt;
-        private static GUIStyle _panel, _title, _label, _small, _button, _band, _name, _tabOn;
-        private static Texture2D _panelTex, _titleTex, _bandTex;
+        // (v0.7.0) The panel, title, labels, buttons, tabs and scroll bar come from Player Model's SailwindUi,
+        // the same styles the character screen draws with, at the same UI scale. Only the two below are this
+        // screen's own, and they are made again whenever the kit rebuilds its styles.
+        private static GUIStyle _band, _name;
+        private static Texture2D _bandTex;
+        private static int _build = -1;
+        private static readonly string[] _tabLabels = new string[2];
         private static int _keyConsumedFrame = -1;
         /// <summary>Title-menu buttons we switched off while this screen covers them. See SuppressMenuButtons.</summary>
         private static readonly List<GoPointerButton> _suppressed = new List<GoPointerButton>();
@@ -184,104 +188,83 @@ namespace SailwindCoop.UI
             }
         }
 
-        private static void BuildStyles()
+        private static void EnsureStyles()
         {
-            _panelTex = SailwindSkin.SolidTexture(SailwindSkin.Parchment);
-            _titleTex = SailwindSkin.SolidTexture(SailwindSkin.ParchmentDark);
-            _bandTex = SailwindSkin.SolidTexture(new Color(0f, 0f, 0f, 0.10f));
-
-            _panel = new GUIStyle(GUI.skin.box) { padding = new RectOffset(18, 18, 14, 14), alignment = TextAnchor.UpperLeft };
-            _panel.normal.background = _panelTex;
-
-            _title = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 24, fontStyle = FontStyle.Bold, wordWrap = true,
-                alignment = TextAnchor.MiddleLeft, padding = new RectOffset(12, 12, 8, 8),
-            }.WithFont();
-            _title.normal.textColor = SailwindSkin.Parchment;
-            _title.normal.background = _titleTex;
-
-            _label = new GUIStyle(GUI.skin.label) { fontSize = 19, padding = new RectOffset(4, 4, 6, 6) }.WithFont();
-            _label.normal.textColor = SailwindSkin.InkColor;
+            SailwindUi.Ensure();
+            if (_band != null && _name != null && _bandTex != null && _build == SailwindUi.Build) return;
+            _build = SailwindUi.Build;
+            if (_bandTex == null) _bandTex = SailwindSkin.SolidTexture(new Color(0f, 0f, 0f, 0.10f));
 
             // (v0.3.1) wordWrap, because Steam names are as long as their owner wants them to be.
             // Without it a name like "Salvatore da Monferrato" runs off the panel and is simply cut.
-            _name = new GUIStyle(_label) { fontStyle = FontStyle.Bold, wordWrap = true };
+            _name = new GUIStyle(SailwindUi.Label) { fontStyle = FontStyle.Bold, wordWrap = true };
 
-            _small = new GUIStyle(_label) { fontSize = 15, fontStyle = FontStyle.Italic, wordWrap = true };
-            _small.normal.textColor = SailwindSkin.InkFaint;
-
-            _button = new GUIStyle(GUI.skin.button) { fontSize = 17, padding = new RectOffset(10, 10, 5, 5) }.WithFont();
-            _button.normal.textColor = SailwindSkin.InkColor;
-            _button.hover.textColor = SailwindSkin.ParchmentDark;
-
-            _tabOn = new GUIStyle(_button);
-            _tabOn.normal.background = _tabOn.hover.background = _tabOn.active.background = _titleTex;
-            _tabOn.normal.textColor = _tabOn.hover.textColor = _tabOn.active.textColor = SailwindSkin.Parchment;
-
-            _band = new GUIStyle(GUI.skin.box) { padding = new RectOffset(10, 10, 8, 8), alignment = TextAnchor.UpperLeft };
+            _band = new GUIStyle(GUI.skin.box)
+            {
+                padding = SailwindUi.Offset(10, 10, 8, 8), margin = SailwindUi.Offset(4, 4, 4, 4), alignment = TextAnchor.UpperLeft,
+            };
             _band.normal.background = _bandTex;
-
-            _stylesBuilt = true;
         }
+
+        private static float Px(float referencePx) { return SailwindUi.Px(referencePx); }
 
         public static void Draw()
         {
             if (!_open) return;
-            if (!_stylesBuilt) BuildStyles();
+            EnsureStyles();
 
-            float w = Mathf.Min(Screen.width * 0.52f, 720f);
-            float h = Mathf.Min(Screen.height * 0.82f, 700f);
+            float w = Mathf.Min(Screen.width - Px(40f), Px(720f));
+            float h = Mathf.Min(Screen.height * 0.9f, Px(700f));
             float x = (Screen.width - w) * 0.5f;
             float y = (Screen.height - h) * 0.5f;
 
             GUI.depth = 0;
-            GUILayout.BeginArea(new Rect(x, y, w, h), _panel);
-            if (_pendingPage.HasValue && Event.current.type == EventType.Layout)
+            using (SailwindUi.UseSkin())
             {
-                _page = _pendingPage.Value;
-                _pendingPage = null;
-                _scroll = Vector2.zero;
-            }
-            if (Plugin.IsMultiplayer) _page = Page.Friends;
-            GUILayout.Label(_page == Page.Invites ? "Invites" : "Friends playing now", _title);
-            GUILayout.Space(8f);
+                GUILayout.BeginArea(new Rect(x, y, w, h), SailwindUi.Panel);
+                if (_pendingPage.HasValue && Event.current.type == EventType.Layout)
+                {
+                    _page = _pendingPage.Value;
+                    _pendingPage = null;
+                    _scroll = Vector2.zero;
+                }
+                if (Plugin.IsMultiplayer) _page = Page.Friends;
+                SailwindUi.TitleBand(_page == Page.Invites ? "Invites" : "Friends playing now");
+                GUILayout.Space(Px(8f));
 
-            if (!Plugin.IsMultiplayer)
-            {
-                int n = InviteCount();
+                if (!Plugin.IsMultiplayer)
+                {
+                    int n = InviteCount();
+                    _tabLabels[0] = "Friends";
+                    _tabLabels[1] = n > 0 ? "Invites (" + n + ")" : "Invites";
+                    int shown = _page == Page.Friends ? 0 : 1;
+                    int picked = SailwindUi.TabStrip(shown, _tabLabels, Px(150f));
+                    if (picked != shown) _pendingPage = picked == 0 ? Page.Friends : Page.Invites;
+                }
+
+                _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.ExpandHeight(true));
+
+                if (_page == Page.Invites)
+                {
+                    DrawInvites();
+                }
+                else
+                {
+                    DrawIncomingRequests();
+                    DrawOutstandingAsk();
+                    DrawFriendList();
+                }
+
+                SailwindUi.EndScrollView();
+
+                GUILayout.Space(Px(6f));
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Friends", _page == Page.Friends ? _tabOn : _button, GUILayout.Width(150f)))
-                    _pendingPage = Page.Friends;
-                if (GUILayout.Button(n > 0 ? "Invites (" + n + ")" : "Invites", _page == Page.Invites ? _tabOn : _button, GUILayout.Width(150f)))
-                    _pendingPage = Page.Invites;
+                GUILayout.Label(FooterHint(), SailwindUi.Small);
                 GUILayout.FlexibleSpace();
+                if (GUILayout.Button("Done  (Esc)", SailwindUi.Button, GUILayout.Width(Px(150f)))) ForceClose();
                 GUILayout.EndHorizontal();
-                GUILayout.Space(6f);
+                GUILayout.EndArea();
             }
-
-            _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.ExpandHeight(true));
-
-            if (_page == Page.Invites)
-            {
-                DrawInvites();
-            }
-            else
-            {
-                DrawIncomingRequests();
-                DrawOutstandingAsk();
-                DrawFriendList();
-            }
-
-            GUILayout.EndScrollView();
-
-            GUILayout.Space(6f);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(FooterHint(), _small);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Done  (Esc)", _button, GUILayout.Width(140f))) ForceClose();
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
         }
 
         /// <summary>
@@ -313,9 +296,9 @@ namespace SailwindCoop.UI
             var invites = lm != null ? lm.Invites : null;
             if (invites == null || invites.Count == 0)
             {
-                GUILayout.Label("No invites right now.", _label);
+                GUILayout.Label("No invites right now.", SailwindUi.Label);
                 GUILayout.Label("When someone invites you to their co-op voyage, it waits here until you join or " +
-                                "turn it down.", _small);
+                                "turn it down.", SailwindUi.Small);
                 return;
             }
 
@@ -331,19 +314,19 @@ namespace SailwindCoop.UI
                 DrawAvatar(inv.SenderId);
                 GUILayout.BeginVertical();
                 GUILayout.Label(inv.SenderName, _name);
-                GUILayout.Label(DescribeInvite(inv), _small);
+                GUILayout.Label(DescribeInvite(inv), SailwindUi.Small);
                 GUILayout.EndVertical();
                 GUILayout.FlexibleSpace();
                 GUILayout.BeginVertical();
-                GUILayout.Space(6f);
-                if (GUILayout.Button("Join", _button, GUILayout.Width(140f))) join = inv;
-                if (GUILayout.Button("Not now", _button, GUILayout.Width(140f))) decline = inv;
+                GUILayout.Space(Px(6f));
+                if (GUILayout.Button("Join", SailwindUi.Button, GUILayout.Width(Px(140f)))) join = inv;
+                if (GUILayout.Button("Not now", SailwindUi.Button, GUILayout.Width(Px(140f)))) decline = inv;
                 // For good: someone who keeps inviting and should not.
-                if (GUILayout.Button("Ignore", _button, GUILayout.Width(140f))) ignore = inv;
+                if (GUILayout.Button("Ignore", SailwindUi.Button, GUILayout.Width(Px(140f)))) ignore = inv;
                 GUILayout.EndVertical();
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
-                GUILayout.Space(6f);
+                GUILayout.Space(Px(6f));
             }
 
             if (decline != null) lm.DeclineInvite(decline);
@@ -404,7 +387,7 @@ namespace SailwindCoop.UI
 
             GUILayout.Label("Asking to come aboard", _name);
             GUILayout.Label("Only people on your own Steam friends list can ask - Steam does not let us "
-                            + "see anyone else.", _small);
+                            + "see anyone else.", SailwindUi.Small);
             for (int i = 0; i < requests.Count; i++)
             {
                 var r = requests[i];
@@ -417,21 +400,21 @@ namespace SailwindCoop.UI
                 // replicates rich presence between friends - so the "this person is a stranger to you"
                 // warning that used to sit here could never render. The honest version of that thought is
                 // the limitation itself, stated once at the top of the section rather than per row.
-                GUILayout.Label("On your Steam friends list.", _small);
+                GUILayout.Label("On your Steam friends list.", SailwindUi.Small);
                 GUILayout.EndVertical();
                 GUILayout.FlexibleSpace();
                 GUILayout.BeginVertical();
-                GUILayout.Space(6f);
-                if (GUILayout.Button("Let aboard", _button, GUILayout.Width(140f))) { accept = r.Id; doAccept = true; }
-                if (GUILayout.Button("Not now", _button, GUILayout.Width(140f))) { dismiss = r.Id; doDismiss = true; }
+                GUILayout.Space(Px(6f));
+                if (GUILayout.Button("Let aboard", SailwindUi.Button, GUILayout.Width(Px(140f)))) { accept = r.Id; doAccept = true; }
+                if (GUILayout.Button("Not now", SailwindUi.Button, GUILayout.Width(Px(140f)))) { dismiss = r.Id; doDismiss = true; }
                 GUILayout.EndVertical();
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
-                GUILayout.Space(6f);
+                GUILayout.Space(Px(6f));
             }
             if (doAccept) CoopPresence.AcceptRequest(accept);
             if (doDismiss) CoopPresence.DismissRequest(dismiss);
-            GUILayout.Space(8f);
+            GUILayout.Space(Px(8f));
         }
 
         private static void DrawOutstandingAsk()
@@ -442,10 +425,10 @@ namespace SailwindCoop.UI
             GUILayout.BeginVertical(_band);
             GUILayout.Label("Waiting on " + (CoopPresence.OutstandingAskHostName ?? "the captain") + ".", _name);
             GUILayout.Label("They will see your request when they next open their menu. If they say yes, " +
-                            "their invite appears under Invites.", _small);
-            if (GUILayout.Button("Withdraw", _button, GUILayout.Width(140f))) CoopPresence.CancelAsk();
+                            "their invite appears under Invites.", SailwindUi.Small);
+            if (GUILayout.Button("Withdraw", SailwindUi.Button, GUILayout.Width(Px(140f)))) CoopPresence.CancelAsk();
             GUILayout.EndVertical();
-            GUILayout.Space(10f);
+            GUILayout.Space(Px(10f));
         }
 
         private static void DrawFriendList()
@@ -453,9 +436,9 @@ namespace SailwindCoop.UI
             var friends = CoopPresence.Friends;
             if (friends.Count == 0)
             {
-                GUILayout.Label("None of your Steam friends are in Sailwind right now.", _label);
+                GUILayout.Label("None of your Steam friends are in Sailwind right now.", SailwindUi.Label);
                 GUILayout.Label("This list only shows friends who are in the game at this moment. Steam has " +
-                                "no way to tell us about anyone else.", _small);
+                                "no way to tell us about anyone else.", SailwindUi.Small);
                 return;
             }
 
@@ -473,32 +456,32 @@ namespace SailwindCoop.UI
 
                 GUILayout.BeginVertical();
                 GUILayout.Label(f.Name, _name);
-                GUILayout.Label(DescribeFriend(f, ourLobby), _small);
+                GUILayout.Label(DescribeFriend(f, ourLobby), SailwindUi.Small);
                 GUILayout.EndVertical();
 
                 GUILayout.FlexibleSpace();
                 GUILayout.BeginVertical();
-                GUILayout.Space(8f);
+                GUILayout.Space(Px(8f));
                 DrawFriendAction(f, ourLobby, weHost, weAreSolo);
                 GUILayout.EndVertical();
                 GUILayout.EndHorizontal();
-                GUILayout.Space(4f);
+                GUILayout.Space(Px(4f));
             }
         }
 
         private static void DrawFriendAction(CoopPresence.FriendPresence f, ulong ourLobby, bool weHost, bool weAreSolo)
         {
             // Already sailing with us: nothing to offer.
-            if (f.LobbyId != 0UL && f.LobbyId == ourLobby) { GUILayout.Label("Aboard", _small); return; }
+            if (f.LobbyId != 0UL && f.LobbyId == ourLobby) { GUILayout.Label("Aboard", SailwindUi.Small); return; }
 
             if (weHost)
             {
                 if (Plugin.LobbyManager.GetMemberCount() >= SteamLobbyManager.MaxPlayers)
                 {
-                    GUILayout.Label("Crew full", _small);
+                    GUILayout.Label("Crew full", SailwindUi.Small);
                     return;
                 }
-                if (GUILayout.Button("Invite", _button, GUILayout.Width(140f)))
+                if (GUILayout.Button("Invite", SailwindUi.Button, GUILayout.Width(Px(140f))))
                 {
                     if (Plugin.LobbyManager.InviteFriend(f.Id)) Plugin.Notify("Invited " + f.Name + " aboard.", 5f);
                     else Plugin.Notify("Steam would not deliver the invite to " + f.Name + ".", 6f);
@@ -511,10 +494,10 @@ namespace SailwindCoop.UI
             if (f.LobbyId == 0UL) return;             // not in a session; there is nothing to ask to join
             if (!f.HasCoop) return;                   // no mod, no session
 
-            if (CoopPresence.OutstandingAskLobby == f.LobbyId) { GUILayout.Label("Asked", _small); return; }
-            if (CrewIsFull(f.Crew)) { GUILayout.Label("Crew full", _small); return; }
+            if (CoopPresence.OutstandingAskLobby == f.LobbyId) { GUILayout.Label("Asked", SailwindUi.Small); return; }
+            if (CrewIsFull(f.Crew)) { GUILayout.Label("Crew full", SailwindUi.Small); return; }
 
-            if (GUILayout.Button("Ask to join", _button, GUILayout.Width(140f)))
+            if (GUILayout.Button("Ask to join", SailwindUi.Button, GUILayout.Width(Px(140f))))
                 CoopPresence.AskToJoin(f.Id, f.LobbyId, f.Name);
         }
 
@@ -543,15 +526,14 @@ namespace SailwindCoop.UI
             return max > 0 && have >= max;
         }
 
-        private const float AvatarSize = 44f;
-
         private static void DrawAvatar(SteamId id)
         {
-            var rect = GUILayoutUtility.GetRect(AvatarSize, AvatarSize, GUILayout.Width(AvatarSize), GUILayout.Height(AvatarSize));
+            float size = Px(44f);
+            var rect = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
             var tex = SteamAvatarCache.Get(id);
             if (tex != null) GUI.DrawTexture(rect, tex, ScaleMode.ScaleToFit, true);
             else GUI.Box(rect, GUIContent.none, _band);   // a quiet placeholder while Steam fetches it
-            GUILayout.Space(8f);
+            GUILayout.Space(Px(8f));
         }
     }
 }

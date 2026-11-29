@@ -203,7 +203,7 @@ namespace SailwindCoop.Patches
                         $"alcohol={PlayerNeeds.alcohol:F2} foodDebt={PlayerNeeds.foodDebt:F2} sleepDebt={PlayerNeeds.sleepDebt:F2} " +
                         $"timeScale={UnityEngine.Time.timeScale:F2} sunTimescale={Sun.sun?.timescale ?? 0f:F2} initialTimescale={Sun.sun?.initialTimescale ?? 0f:F2} " +
                         $"timeskipSleep={Sleep.timeskipSleep} fps={fps:F0} resting={SleepSyncManager.Instance?.IsLocalPlayerRestingInBed ?? false} " +
-                        $"onBoat={GameState.currentBoat != null} instances={UnityEngine.Object.FindObjectsOfType<PlayerNeeds>().Length} " +
+                        $"sleeping={GameState.sleeping} inBed={GameState.inBed} sleepState={SleepSyncManager.Instance?.CurrentState} onBoat={GameState.currentBoat != null} instances={UnityEngine.Object.FindObjectsOfType<PlayerNeeds>().Length} " +
                         $"role={(Plugin.IsHost ? "host" : "guest")}");
                 }
 

@@ -33,7 +33,6 @@ namespace SailwindCoop.UI
         private string _footer;
         private bool _visible;
         private Vector2 _scroll;
-        private bool _stylesBuilt;
         private float _autoHideAt;                  // realtime deadline, 0 = never
         private bool _stickyThroughTeardown;        // refusals survive the teardown that triggered them
         private CursorLockMode _prevLockState;
@@ -41,8 +40,10 @@ namespace SailwindCoop.UI
         private bool _prevInCursorMenu;
         private bool _cursorCaptured;
 
-        private GUIStyle _panelStyle, _titleStyle, _bodyStyle, _footerStyle, _buttonStyle;
-        private Texture2D _panelTex, _titleTex;
+        // (v0.7.0) Drawn with Player Model's SailwindUi, like the character screen and the Friends screen. The
+        // body is the kit's label made to wrap; it is made again whenever the kit rebuilds its styles.
+        private GUIStyle _bodyStyle;
+        private int _build = -1;
 
         /// <summary>
         /// Show the panel. Safe to call from anywhere at any time: it self-instantiates on a
@@ -229,45 +230,18 @@ namespace SailwindCoop.UI
             RestoreCursor();
         }
 
-        private void BuildStyles()
+        private void EnsureStyles()
         {
-            _panelTex = MakeTex(new Color(0.86f, 0.86f, 0.84f, 0.97f));
-            _titleTex = MakeTex(new Color(0.72f, 0.72f, 0.70f, 1f));
-
-            _panelStyle = new GUIStyle(GUI.skin.box)
-            {
-                padding = new RectOffset(18, 18, 14, 14),
-                alignment = TextAnchor.UpperLeft,
-            };
-            _panelStyle.normal.background = _panelTex;
-
-            _titleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 20,
-                fontStyle = FontStyle.Bold,
-                wordWrap = true,
-                alignment = TextAnchor.MiddleLeft,
-                padding = new RectOffset(10, 10, 6, 6),
-            };
-            _titleStyle.normal.textColor = new Color(0.08f, 0.08f, 0.10f);
-            _titleStyle.normal.background = _titleTex;
-
+            SailwindPlayerModel.SailwindUi.Ensure();
+            if (_bodyStyle != null && _build == SailwindPlayerModel.SailwindUi.Build) return;
+            _build = SailwindPlayerModel.SailwindUi.Build;
             // wordWrap is the entire fix for "it all runs off the screen".
-            _bodyStyle = new GUIStyle(GUI.skin.label)
+            _bodyStyle = new GUIStyle(SailwindPlayerModel.SailwindUi.Label)
             {
-                fontSize = 15,
                 wordWrap = true,
                 richText = false,
-                padding = new RectOffset(4, 4, 3, 3),
+                padding = SailwindPlayerModel.SailwindUi.Offset(4, 4, 3, 3),
             };
-            _bodyStyle.normal.textColor = new Color(0.10f, 0.10f, 0.12f);
-
-            _footerStyle = new GUIStyle(_bodyStyle) { fontStyle = FontStyle.Italic };
-            _footerStyle.normal.textColor = new Color(0.30f, 0.30f, 0.34f);
-
-            _buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 15, padding = new RectOffset(14, 14, 6, 6) };
-
-            _stylesBuilt = true;
         }
 
         /// <summary>
@@ -277,30 +251,29 @@ namespace SailwindCoop.UI
         /// </summary>
         private float MeasureBody(float width)
         {
+            var footerStyle = SailwindPlayerModel.SailwindUi.Small;
             float h = 0f;
             for (int i = 0; i < _lines.Count; i++)
                 h += _bodyStyle.CalcHeight(new GUIContent("- " + _lines[i]), width) + _bodyStyle.margin.vertical;
             if (!string.IsNullOrEmpty(_footer))
-                h += 8f + _footerStyle.CalcHeight(new GUIContent(_footer), width) + _footerStyle.margin.vertical;
+                h += SailwindPlayerModel.SailwindUi.Px(8f) + footerStyle.CalcHeight(new GUIContent(_footer), width) + footerStyle.margin.vertical;
             return h;
-        }
-
-        private static Texture2D MakeTex(Color c)
-        {
-            var t = new Texture2D(1, 1);
-            t.SetPixel(0, 0, c);
-            t.Apply();
-            t.hideFlags = HideFlags.HideAndDontSave;
-            return t;
         }
 
         private void OnGUI()
         {
             if (!_visible) return;
-            if (!_stylesBuilt) BuildStyles();
+            EnsureStyles();
+            var panelStyle = SailwindPlayerModel.SailwindUi.Panel;
+            var titleStyle = SailwindPlayerModel.SailwindUi.Title;
+            var footerStyle = SailwindPlayerModel.SailwindUi.Small;
+            var buttonStyle = SailwindPlayerModel.SailwindUi.Button;
+            float gapTitle = SailwindPlayerModel.SailwindUi.Px(8f);
+            float gapButton = SailwindPlayerModel.SailwindUi.Px(6f);
+            float buttonW = SailwindPlayerModel.SailwindUi.Px(150f);
 
-            // Sized as a fraction of the screen, capped, so it is readable at 1080p and not absurd at 4K.
-            float w = Mathf.Min(Screen.width * 0.62f, 900f);
+            // As wide as 900 pixels of a 1080p screen at the UI scale, and never wider than the screen allows.
+            float w = Mathf.Min(Screen.width * 0.9f, SailwindPlayerModel.SailwindUi.Px(900f));
             float maxH = Screen.height * 0.8f;
             float x = (Screen.width - w) * 0.5f;
             float y = Screen.height * 0.14f;
@@ -315,12 +288,12 @@ namespace SailwindCoop.UI
             // So: derive every band from the styles themselves, and drop the scroll view entirely unless the
             // content genuinely exceeds the screen cap. A small overestimate here is the right error - it
             // spends empty parchment, which there is plenty of, instead of clipping the text.
-            float innerW = w - _panelStyle.padding.horizontal;
-            float scrollbarW = 20f;
+            float innerW = w - panelStyle.padding.horizontal;
+            float scrollbarW = SailwindPlayerModel.SailwindUi.Px(20f);
 
-            float titleH = _titleStyle.CalcHeight(new GUIContent(_title), innerW);
-            float buttonH = _buttonStyle.CalcHeight(new GUIContent("Close  (Esc)"), 140f);
-            float fixedH = _panelStyle.padding.vertical + titleH + 8f + 6f + buttonH + 6f;
+            float titleH = titleStyle.CalcHeight(new GUIContent(_title), innerW) + titleStyle.margin.vertical;
+            float buttonH = buttonStyle.CalcHeight(new GUIContent("Close  (Esc)"), buttonW) + buttonStyle.margin.vertical;
+            float fixedH = panelStyle.padding.vertical + titleH + gapTitle + gapButton + buttonH + gapButton;
 
             float bodyH = MeasureBody(innerW);
             float wantedH = fixedH + bodyH;
@@ -330,29 +303,32 @@ namespace SailwindCoop.UI
             float h = needsScroll ? maxH : wantedH;
 
             GUI.depth = 0;
-            GUILayout.BeginArea(new Rect(x, y, w, h), _panelStyle);
-
-            GUILayout.Label(_title, _titleStyle);
-            GUILayout.Space(8f);
-
-            if (needsScroll) _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.ExpandHeight(true));
-            for (int i = 0; i < _lines.Count; i++)
-                GUILayout.Label("- " + _lines[i], _bodyStyle);
-            if (!string.IsNullOrEmpty(_footer))
+            using (SailwindPlayerModel.SailwindUi.UseSkin())
             {
-                GUILayout.Space(8f);
-                GUILayout.Label(_footer, _footerStyle);
+                GUILayout.BeginArea(new Rect(x, y, w, h), panelStyle);
+
+                SailwindPlayerModel.SailwindUi.TitleBand(_title);
+                GUILayout.Space(gapTitle);
+
+                if (needsScroll) _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.ExpandHeight(true));
+                for (int i = 0; i < _lines.Count; i++)
+                    GUILayout.Label("- " + _lines[i], _bodyStyle);
+                if (!string.IsNullOrEmpty(_footer))
+                {
+                    GUILayout.Space(gapTitle);
+                    GUILayout.Label(_footer, footerStyle);
+                }
+                if (needsScroll) SailwindPlayerModel.SailwindUi.EndScrollView();
+                else GUILayout.FlexibleSpace();
+
+                GUILayout.Space(gapButton);
+                GUILayout.BeginHorizontal();
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button("Close  (Esc)", buttonStyle, GUILayout.Width(buttonW))) Dismiss();
+                GUILayout.EndHorizontal();
+
+                GUILayout.EndArea();
             }
-            if (needsScroll) GUILayout.EndScrollView();
-            else GUILayout.FlexibleSpace();
-
-            GUILayout.Space(6f);
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close  (Esc)", _buttonStyle, GUILayout.Width(140f))) Dismiss();
-            GUILayout.EndHorizontal();
-
-            GUILayout.EndArea();
         }
     }
 }

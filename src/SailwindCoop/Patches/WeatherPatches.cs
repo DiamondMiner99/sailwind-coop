@@ -83,7 +83,8 @@ namespace SailwindCoop.Patches
                     PatchProfiler.End("WanderingStorm.Update");
                     return true;
                 }
-                if (!Plugin.IsHost)
+                // A Better Storm storm has its own cloud layers and its own rule for them.
+                if (!Plugin.IsHost && !Compat.BetterStormCompat.GuestUpdate(__instance))
                     UpdateGuestStormEmission(__instance);
                 PatchProfiler.End("WanderingStorm.Update");
                 return Plugin.IsHost;

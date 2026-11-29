@@ -1112,7 +1112,12 @@ namespace SailwindCoop.Patches
                 float inputMult = InputMultRef(__instance);
                 bool isLocked = LockedRef(__instance);
 
-                bool isSteering = stickyClickedBy != null || isClicked || (rotHandle != null && rotHandle.IsGrabbed());
+                // (v0.7.0) A grab that did not go through the game's click (a VR hand). Its turn is taken every
+                // frame whether or not it is used, so nothing builds up behind a lock or a denial.
+                bool external = Compat.ExternalGrabs.Grabbed(__instance);
+                float externalDelta = external ? Compat.ExternalGrabs.WheelDelta(__instance) : 0f;
+
+                bool isSteering = stickyClickedBy != null || isClicked || (rotHandle != null && rotHandle.IsGrabbed()) || external;
 
                 // (v0.3.0) LET-GO HANDOFF. HelmInput rides an UNRELIABLE channel, so if the last packet of a
                 // turn is the one that drops, the host finishes holding an angle one input short of ours -
@@ -1206,6 +1211,11 @@ namespace SailwindCoop.Patches
                             // Mouse steering mode
                             var deltaRot = isClickedBy.GetDeltaRotation();
                             inputDelta = deltaRot.z * inputMult;
+                        }
+                        else if (external)
+                        {
+                            // Already in degrees of wheel, the way the mod would have added it itself.
+                            inputDelta = externalDelta;
                         }
 
                         if (Mathf.Abs(inputDelta) > 0.0001f)
@@ -1305,6 +1315,26 @@ namespace SailwindCoop.Patches
         /// there is no echo loop, and the mod's own alt-toggle sets the field directly too (not via Unlock),
         /// so this fires ONLY for the genuine vanilla click-to-unlock.
         /// </summary>
+        /// <summary>
+        /// (v0.7.0) The same for a guest's vanilla Lock(). On a monitor a guest never reaches it (the guest
+        /// wheel patch handles the lock key itself and sets the field directly), but a VR mod locks the wheel
+        /// by calling the game's ToggleLock, which would lock it on this machine only.
+        /// </summary>
+        [HarmonyPatch(typeof(GPButtonSteeringWheel), "Lock")]
+        public static class SteeringWheelLockGuestPatch
+        {
+            [HarmonyPostfix]
+            public static void Postfix(GPButtonSteeringWheel __instance)
+            {
+                if (!Plugin.IsMultiplayer || Plugin.IsHost) return;
+                if (ControlSyncManager.Instance?.IsApplyingRemoteState == true) return;
+
+                var boat = __instance.GetComponentInParent<SaveableObject>();
+                if (boat != null)
+                    ControlSyncManager.Instance?.OnLocalHelmVanillaLock(boat.gameObject.name);
+            }
+        }
+
         [HarmonyPatch(typeof(GPButtonSteeringWheel), "Unlock")]
         public static class SteeringWheelUnlockGuestPatch
         {

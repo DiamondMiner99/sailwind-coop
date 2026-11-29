@@ -802,6 +802,7 @@ namespace SailwindCoop.Sync
             Compat.VikingHornCompat.Tick();
             Compat.SailDamageCompat.Tick();
             Compat.FurstMateCompat.Tick();
+            Compat.CompatModules.Tick();
 
             Plugin.Profiler?.EndMeasure("Items");
         }
@@ -1513,6 +1514,7 @@ namespace SailwindCoop.Sync
             Compat.VikingHornCompat.Reset();
             Compat.SailDamageCompat.Reset();
             Compat.FurstMateCompat.Reset();
+            Compat.CompatModules.Reset();
             _pendingHangs.Clear();
             _lastItemResyncRequest.Clear();
             _boatItemsDuringJoin.Clear();
@@ -2638,8 +2640,7 @@ namespace SailwindCoop.Sync
                 _skippedDropsWhileHeld[packet.ItemInstanceId] = new SkippedDrop { Packet = packet, Time = Time.time };
                 return;
             }
-            var localPointer = Object.FindObjectOfType<GoPointer>();
-            if (localPointer != null && ReferenceEquals(localPointer.GetHeldItem(), item))
+            if (Compat.LocalPointers.Holds(item))
             {
                 VerboseLogger.ItemApply($"Skipping ItemDropped for item {packet.ItemInstanceId} in local hand");
                 _skippedDropsWhileHeld[packet.ItemInstanceId] = new SkippedDrop { Packet = packet, Time = Time.time };
@@ -3054,8 +3055,7 @@ namespace SailwindCoop.Sync
                 return;
             }
 
-            var pointer = Object.FindObjectOfType<GoPointer>();
-            if (pointer != null && ReferenceEquals(pointer.GetHeldItem(), item)) return; // Still in hand; the stream was behind
+            if (Compat.LocalPointers.Holds(item)) return; // Still in hand; the stream was behind
 
             var prefab = item.GetComponent<SaveablePrefab>();
             if (prefab == null) return;
@@ -4113,7 +4113,8 @@ namespace SailwindCoop.Sync
             ReleaseHouseLatch(item);
 
             // Set held to non-null so ShipItem thinks item is held
-            item.held = Object.FindObjectOfType<GoPointer>();
+            // (v0.7.0) Always the mouse crosshair pointer, never a VR hand: see LocalPointers.Marker.
+            item.held = Compat.LocalPointers.Marker;
 
             var rb = item.GetComponent<Rigidbody>();
             if (rb != null) rb.isKinematic = true;
@@ -4202,8 +4203,7 @@ namespace SailwindCoop.Sync
             if (item == null) return false;
             if (_heldItems.TryGetValue(instanceId, out var holder) && holder == SteamClient.SteamId)
                 return true;
-            var localPointer = Object.FindObjectOfType<GoPointer>();
-            return localPointer != null && ReferenceEquals(localPointer.GetHeldItem(), item);
+            return Compat.LocalPointers.Holds(item);
         }
 
         /// <summary>
@@ -5984,8 +5984,8 @@ namespace SailwindCoop.Sync
                     UISoundPlayer.instance?.PlayGoldSound();
                     MoneyNotification.instance?.PlayNotif(-packet.Price, (int)carrier.currency);
                 }
-                var pointer = Object.FindObjectOfType<GoPointer>();
-                if (pointer != null && pointer.GetHeldItem() == null)
+                var pointer = Compat.LocalPointers.HeldItem() == null ? Compat.LocalPointers.Free() : null;
+                if (pointer != null)
                     pointer.PickUpItem(item); // IsApplyingRemoteState is false again: the pickup broadcasts normally, as desired
                 PlayerNeedsUI.instance?.CloseNeedsUI();
                 UISoundPlayer.instance?.PlayUISound(UISounds.itemInventoryOut, 1f, 0.6f);

@@ -367,6 +367,11 @@ namespace SailwindCoop.Networking
                 // therefore abort lobby creation BEFORE SetJoinable(true) below and leave a silently broken
                 // host. Never consulted by the gate - see ModManifest's class doc.
                 lobby.SetData("manifest", SailwindCoop.Compat.ModManifest.ForLobbyData());
+                // (v0.7.0) What a compat module needs a guest to know before its world loads.
+                SailwindCoop.Compat.CompatModules.WriteLobbyData((key, value) =>
+                {
+                    if (!string.IsNullOrEmpty(key) && value != null && value.Length < 8000) lobby.SetData(key, value);
+                });
                 lobby.SetJoinable(true);
 
                 _hostSentInvites.Clear();

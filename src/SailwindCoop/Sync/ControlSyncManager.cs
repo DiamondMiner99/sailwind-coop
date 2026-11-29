@@ -664,7 +664,8 @@ namespace SailwindCoop.Sync
             {
                 if (HelmStickyClickedByRef(winch) != null
                     || HelmIsClickedRef(winch)
-                    || (winch.rotHandle != null && winch.rotHandle.IsGrabbed()))
+                    || (winch.rotHandle != null && winch.rotHandle.IsGrabbed())
+                    || Compat.ExternalGrabs.Grabbed(winch))   // (v0.7.0) a VR hand grab
                     return true;
             }
             if (rope is RopeControllerAnchor)
@@ -1482,7 +1483,8 @@ namespace SailwindCoop.Sync
             var rotHandle = HelmRotHandleRef(wheel);
             return HelmStickyClickedByRef(wheel) != null
                 || HelmIsClickedRef(wheel)
-                || (rotHandle != null && rotHandle.IsGrabbed());
+                || (rotHandle != null && rotHandle.IsGrabbed())
+                || Compat.ExternalGrabs.Grabbed(wheel);   // (v0.7.0) a VR hand grab
         }
 
         /// <summary>
@@ -1667,6 +1669,16 @@ namespace SailwindCoop.Sync
         {
             if (!Plugin.IsMultiplayer || Plugin.IsHost) return;
             SendGuestHelmLockRequest(boatName, false);
+        }
+
+        /// <summary>
+        /// (v0.7.0) The same for the game's own Lock() run on a guest, which only a mod that calls ToggleLock
+        /// reaches (HelmVR). The game already set the flag and played the sound.
+        /// </summary>
+        public void OnLocalHelmVanillaLock(string boatName)
+        {
+            if (!Plugin.IsMultiplayer || Plugin.IsHost) return;
+            SendGuestHelmLockRequest(boatName, true);
         }
 
         private void SendGuestHelmLockRequest(string boatName, bool desiredLocked)

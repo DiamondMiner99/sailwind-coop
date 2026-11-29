@@ -15,7 +15,6 @@ namespace SailwindCoop.Sync
 
         private const float SyncInterval = 0.05f; // 20 Hz
         private float _lastSyncTime;
-        private GoPointer _cachedGoPointer;
 
         // CROUCH and LOOK-LEAN are sampled from vanilla by SailwindPlayerModel.VanillaPlayer, which is
         // where the cached PlayerCrouching, the MouseLook ref-accessor and their rationale now live. They
@@ -557,13 +556,9 @@ namespace SailwindCoop.Sync
             Vector3 heldItemPos = Vector3.zero;
             Quaternion heldItemRot = Quaternion.identity;
 
-            // Cache GoPointer reference (expensive to find every frame)
-            if (_cachedGoPointer == null)
-                _cachedGoPointer = Object.FindObjectOfType<GoPointer>();
-
-            if (_cachedGoPointer != null)
+            // (v0.7.0) Through LocalPointers: a VR player has two pointers, and the item is in one of them.
             {
-                var heldItem = _cachedGoPointer.GetHeldItem() as ShipItem;
+                var heldItem = Compat.LocalPointers.HeldItem() as ShipItem;
                 if (heldItem != null)
                 {
                     var prefab = heldItem.GetComponent<SaveablePrefab>();

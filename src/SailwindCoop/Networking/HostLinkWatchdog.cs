@@ -169,25 +169,29 @@ namespace SailwindCoop.Networking
         // as the banner is up - and the banner is up precisely when the game is already in trouble.
         private static Texture2D _bg;
         private static GUIStyle _style;
+        private static int _build = -1;   // (v0.7.0) SailwindUi.Build the label was sized for
 
         public static void Draw()
         {
             if (!IsStalled) return;
 
             if (_bg == null) _bg = SailwindSkin.SolidTexture(new Color(0f, 0f, 0f, 0.72f));
-            if (_style == null)
+            // (v0.7.0) Sized by the UI scale, like the panels. One style per scale, not one per event.
+            SailwindUi.Ensure();
+            if (_style == null || _build != SailwindUi.Build)
             {
+                _build = SailwindUi.Build;
                 _style = new GUIStyle(GUI.skin.label)
                 {
                     alignment = TextAnchor.MiddleCenter,
-                    fontSize = 15,
+                    fontSize = (int)SailwindUi.Px(16f),
                     wordWrap = true,
                 }.WithFont();
                 _style.normal.textColor = SailwindSkin.Parchment;
             }
 
-            const float w = 460f, h = 54f;
-            var rect = new Rect((Screen.width - w) * 0.5f, 24f, w, h);
+            float w = Mathf.Min(Screen.width - SailwindUi.Px(20f), SailwindUi.Px(480f)), h = SailwindUi.Px(58f);
+            var rect = new Rect((Screen.width - w) * 0.5f, SailwindUi.Px(24f), w, h);
             GUI.DrawTexture(rect, _bg);
             GUI.Label(rect, $"No response from the host for {SilenceSeconds:F0}s\n" +
                             "Your crew will look frozen until the connection recovers.", _style);

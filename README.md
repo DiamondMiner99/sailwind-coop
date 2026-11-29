@@ -7,7 +7,7 @@ ropes and dropping anchor, somebody below deck cooking or fishing while the navi
 the next leg. The host opens a lobby, friends join from a Steam invite, and everyone shares
 the same boat, the same world, and the same voyage.
 
-[![version](https://img.shields.io/badge/version-v0.6.1-blue)](../../releases)
+[![version](https://img.shields.io/badge/version-v0.7.0-blue)](../../releases)
 [![game](https://img.shields.io/badge/Sailwind-v0.41-1f6feb)](https://store.steampowered.com/app/1764530/Sailwind/)
 [![status](https://img.shields.io/badge/status-alpha-orange)](KNOWN-ISSUES.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -164,6 +164,33 @@ Compatible with Dixiecapt's **FurstMate**. The host's dog, cat and booby are the
 in the same place for everyone. Petting, feeding, commands, calling a pet, buying the dog and
 taming the cat or the booby work from any crewmate and are applied by the host. A crewmate
 without FurstMate sees no pets, so it is not checked at join.
+
+### Mod compatibility round 2 (v0.7.0+)
+
+These have to be the same version on every machine, or on none. A mismatched crew is refused at
+join. `Coop.AllowModMismatch` bypasses this check.
+
+- Better Storm (guests take the host's storms: where they are, which are switched on and which are awake)
+- Better Fishing (a sealed crate is sealed for the whole crew)
+- Ship Shuffle (guests get the host's shuffled boat berths)
+- Terra Incognita (guests build the host's islands, and forage is shared)
+- Shattered Seas
+
+These work in co-op and are not checked at join:
+
+- TimeScale: guests take the host's day speed.
+- Alarm Clock: alarm times are shared, and an alarm wakes a crew sleep.
+- Sail Customization: sail paint is shared with the crew, custom pictures included.
+- Hanging Hammocks: a hung hammock hangs in the same place and at the same height for the whole crew.
+- Sailor's Keepsakes: stands, the sword rack, the lamp bracket and incense look the same for the whole crew, and Mjolnir calls the host's storm.
+- Throwing Hooks: an item pulled in on a thrown hook moves for the whole crew, and a harpooned fish exists for everyone.
+- Sea Life: the crew sees the host's sea animals.
+- HelmVR: a VR player's wheel, winches and held item are shared with the crew.
+
+Items added by mods are checked as a list of item slots. A player can join a crew that lacks one
+of their item mods, or has one they lack, with a warning naming the mod. Its items do not appear
+for the player without it. A join is refused only when the same slot means two different things
+on two machines.
 
 ## Install
 

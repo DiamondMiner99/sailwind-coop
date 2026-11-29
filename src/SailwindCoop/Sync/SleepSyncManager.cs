@@ -383,6 +383,12 @@ namespace SailwindCoop.Sync
             // UNTOUCHED. Nothing clears it mid-sleep - only Sleep.WakeUp does, on wake.) Cleared on every wake
             // by TransitionToAwake (and vanilla WakeUp).
 
+            if (_restLogOpen)
+            {
+                if (Time.timeScale > _restLogMaxTimeScale) _restLogMaxTimeScale = Time.timeScale;
+                if (Sun.sun != null && Sun.sun.timescale > _restLogMaxSunTimescale) _restLogMaxSunTimescale = Sun.sun.timescale;
+            }
+
             // DELIBERATE diagnostics: [SLEEP:QUORUM] heartbeat, throttled (~2s), verbose-log only. Shows whether
             // the crew is wedged in WAITING vs SLEEPING, the in-bed/rested quorum counts, the Sun timescale that
             // actually drives the sleep fill (Time.timeScale vs Sun.sun.timescale mismatches stall the fill),
@@ -1079,6 +1085,10 @@ namespace SailwindCoop.Sync
             VerboseLogger.SleepEvent($"State -> WAITING, localWaiting={isLocalWaiting}");
         }
 
+        // Rest summary for the normal log, opened when a crew sleep starts and closed on the wake.
+        private bool _restLogOpen;
+        private float _restLogSleep, _restLogDebt, _restLogReal, _restLogGame, _restLogMaxTimeScale, _restLogMaxSunTimescale;
+
         private void TransitionToSleeping()
         {
             CurrentState = SleepState.Sleeping;
@@ -1152,6 +1162,16 @@ namespace SailwindCoop.Sync
 
             VerboseLogger.SleepEvent($"State -> SLEEPING, tavern={_isTavernSleep}, house={_isHouseSleep}, moored={isMoored}, timeskip={_isTimeskipEnabled}");
             Plugin.Log.LogInfo($"[SLEEP] Crew sleep started: tavern={_isTavernSleep}, house={_isHouseSleep}, moored={isMoored}, timeskip={_isTimeskipEnabled}, host={Plugin.IsHost}");
+            if (!_restLogOpen)
+            {
+                _restLogOpen = true;
+                _restLogSleep = PlayerNeeds.sleep;
+                _restLogDebt = PlayerNeeds.sleepDebt;
+                _restLogReal = Time.unscaledTime;
+                _restLogGame = Sun.sun != null ? Sun.sun.globalTime : 0f;
+                _restLogMaxTimeScale = Time.timeScale;
+                _restLogMaxSunTimescale = Sun.sun != null ? Sun.sun.timescale : 0f;
+            }
 
             if (Plugin.IsHost)
             {
@@ -1243,6 +1263,19 @@ namespace SailwindCoop.Sync
             // Arm the boat-bunk control-restore watchdog only after a REAL co-op wake (leaving the
             // SLEEPING state), so it never fires in solo or during the vanilla pre-sleep cooldown.
             if (CurrentState == SleepState.Sleeping) _wokeFromCoopSleepAt = Time.unscaledTime;
+
+            // What this sleep was worth to this player, in the normal log. A report of a sleep bar that does not
+            // fill comes without a verbose log, and these numbers tell the three possible causes apart: sleep debt
+            // taking most of the rest, the warp never reaching this machine, or the sleep being cut short.
+            if (_restLogOpen)
+            {
+                _restLogOpen = false;
+                float gameHours = Sun.sun != null ? Sun.sun.globalTime - _restLogGame : 0f;
+                Plugin.Log.LogInfo($"[SLEEP] Crew sleep ended: sleep {_restLogSleep:F1} -> {PlayerNeeds.sleep:F1}, " +
+                    $"sleepDebt {_restLogDebt:F1} -> {PlayerNeeds.sleepDebt:F1}, {Time.unscaledTime - _restLogReal:F0}s real, " +
+                    $"{gameHours:F1} game hours, peak timeScale={_restLogMaxTimeScale:F1}, peak sunTimescale={_restLogMaxSunTimescale:F2}, " +
+                    $"tavern={_isTavernSleep}, house={_isHouseSleep}, timeskip={_isTimeskipEnabled}, host={Plugin.IsHost}");
+            }
 
             CurrentState = SleepState.Awake;
             _localPlayerInBed = false;

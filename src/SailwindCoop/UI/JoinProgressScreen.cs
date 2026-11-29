@@ -138,6 +138,7 @@ namespace SailwindCoop.UI
         private static Texture2D _white, _barBg, _barFill;
         private static GUIStyle _title, _label, _small;
         private static bool _stylesBuilt;
+        private static int _build = -1;   // (v0.7.0) SailwindUi.Build the text styles were sized for
 
         public static bool IsActive { get { return _active; } }
 
@@ -432,13 +433,14 @@ namespace SailwindCoop.UI
                 GUI.DrawTexture(new Rect(0f, 0f, w, h), _white);
                 GUI.color = new Color(1f, 1f, 1f, _fade);
 
-                float barW = Mathf.Min(w * 0.44f, 620f);
-                float barH = 10f;
+                // (v0.7.0) Sizes are 1080p numbers at the UI scale, like every other panel.
+                float barW = Mathf.Min(w * 0.8f, SailwindUi.Px(620f));
+                float barH = SailwindUi.Px(10f);
                 float cx = (w - barW) * 0.5f;
                 float cy = h * 0.5f;
 
-                GUI.Label(new Rect(0f, cy - 96f, w, 40f), "Joining the crew", _title);
-                GUI.Label(new Rect(0f, cy - 44f, w, 28f), StepLabel[(int)_step], _label);
+                GUI.Label(new Rect(0f, cy - SailwindUi.Px(96f), w, SailwindUi.Px(40f)), "Joining the crew", _title);
+                GUI.Label(new Rect(0f, cy - SailwindUi.Px(44f), w, SailwindUi.Px(28f)), StepLabel[(int)_step], _label);
 
                 GUI.DrawTexture(new Rect(cx, cy, barW, barH), _barBg);
                 GUI.DrawTexture(new Rect(cx, cy, barW * Mathf.Clamp01(_displayed), barH), _barFill);
@@ -453,7 +455,7 @@ namespace SailwindCoop.UI
                     {
                         string note = $"still {StepLabel[(int)_step].ToLowerInvariant()} after {inStep:F0}s "
                                     + $"({Time.unscaledTime - _beganAt:F0}s since you joined)";
-                        GUI.Label(new Rect(w * 0.1f, cy + barH + 16f, w * 0.8f, 44f), note, _small);
+                        GUI.Label(new Rect(w * 0.1f, cy + barH + SailwindUi.Px(16f), w * 0.8f, SailwindUi.Px(44f)), note, _small);
                     }
                 }
             }
@@ -472,16 +474,18 @@ namespace SailwindCoop.UI
 
         private static void BuildStyles()
         {
-            if (_stylesBuilt && _white != null && _barBg != null && _barFill != null && _title != null) return;
+            SailwindUi.Ensure();
+            if (_stylesBuilt && _white != null && _barBg != null && _barFill != null && _title != null && _build == SailwindUi.Build) return;
+            _build = SailwindUi.Build;
 
             // One white pixel, tinted by GUI.color, does both the blackout and the bar highlight.
-            _white = SailwindSkin.SolidTexture(Color.white);
-            _barBg = SailwindSkin.SolidTexture(new Color(1f, 1f, 1f, 0.16f));
-            _barFill = SailwindSkin.SolidTexture(SailwindSkin.Parchment);
+            if (_white == null) _white = SailwindSkin.SolidTexture(Color.white);
+            if (_barBg == null) _barBg = SailwindSkin.SolidTexture(new Color(1f, 1f, 1f, 0.16f));
+            if (_barFill == null) _barFill = SailwindSkin.SolidTexture(SailwindSkin.Parchment);
 
             _title = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 30,
+                fontSize = (int)SailwindUi.Px(30f),
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false,
             }.WithFont();
@@ -489,7 +493,7 @@ namespace SailwindCoop.UI
 
             _label = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 19,
+                fontSize = (int)SailwindUi.Px(19f),
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false,
             }.WithFont();
@@ -497,7 +501,7 @@ namespace SailwindCoop.UI
 
             _small = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 14,
+                fontSize = (int)SailwindUi.Px(15f),
                 alignment = TextAnchor.UpperCenter,
                 wordWrap = true,
             }.WithFont();

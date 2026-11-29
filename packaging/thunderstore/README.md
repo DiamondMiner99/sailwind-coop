@@ -68,6 +68,11 @@ join, with a message naming the mod:
 - Deep Ports
 - Towable Boats (its "Small boats can tow" option has to match too)
 - Postal Expansion
+- Better Storm (guests take the host's storms: where they are, which are switched on and which are awake)
+- Better Fishing (a sealed crate is sealed for the whole crew)
+- Ship Shuffle (guests get the host's shuffled boat berths)
+- Terra Incognita (guests build the host's islands, and forage is shared)
+- Shattered Seas
 
 These work in co-op and are not checked at join:
 
@@ -75,6 +80,14 @@ These work in co-op and are not checked at join:
 - MusicMod and Viking Horn: crewmates hear each other play and blow the horn.
 - HooksHangMore: items and anchors on its hooks stay hung for the whole crew.
 - FurstMate: the host's dog, cat and booby are the crew's pets, and any crewmate can pet, feed and command them.
+- TimeScale: guests take the host's day speed.
+- Alarm Clock: alarm times are shared, and an alarm wakes a crew sleep.
+- Sail Customization: sail paint is shared with the crew, custom pictures included.
+- Hanging Hammocks: a hung hammock hangs in the same place and at the same height for the whole crew.
+- Sailor's Keepsakes: stands, the sword rack, the lamp bracket and incense look the same for the whole crew, and Mjolnir calls the host's storm.
+- Throwing Hooks: an item pulled in on a thrown hook moves for the whole crew, and a harpooned fish exists for everyone.
+- Sea Life: the crew sees the host's sea animals.
+- HelmVR: a VR player's wheel, winches and held item are shared with the crew.
 
 ## Bug reports
 

@@ -29,6 +29,12 @@ namespace SailwindCoop
         /// vanilla crash-on-corruption behavior.</summary>
         public static bool SuppressLoadErrors;
 
+        private static string HostValue(Steamworks.Data.Lobby lobby, string key)
+        {
+            try { return lobby.GetData(key); }
+            catch { return null; }
+        }
+
         /// <summary>Begin auto-load-then-join for a guest accepting an invite at the title screen.
         /// (v0.2.25) hostId keys the phantom co-op save per host; at the title screen we haven't
         /// entered the lobby yet (no Lobby.Owner), so callers pass the friend whose invite/game the
@@ -51,6 +57,37 @@ namespace SailwindCoop
                 {
                     Plugin.Notify("Couldn't auto-load (menu not ready). Load a save, then accept the invite.", 7f);
                     yield break;
+                }
+
+                // (v0.7.0) HOST DATA BEFORE THE LOAD. Some mods build part of the world before the save loads,
+                // from a seed (Terra Incognita's islands), and build it once per process. The load below happens
+                // before this machine enters the lobby, so the host's seed has to be looked up first. Only a
+                // machine with such a mod pays for this; everyone else skips straight to the load. Bounded: a
+                // lookup that does not answer in a few seconds is treated as "nothing known" and the join goes
+                // on as it always has.
+                if (Compat.CompatModules.AnyWantsHostDataBeforeLoad)
+                {
+                    var lookup = new Steamworks.Data.Lobby(lobbyId);
+                    bool asked = false;
+                    try { asked = lookup.Refresh(); }
+                    catch (System.Exception e) { Plugin.Log.LogWarning("[TitleJoin] lobby lookup threw: " + e.Message); }
+                    float askedAt = Time.realtimeSinceStartup;
+                    while (asked && string.IsNullOrEmpty(HostValue(lookup, "version")) && Time.realtimeSinceStartup - askedAt < 4f)
+                        yield return null;
+                    bool answered = !string.IsNullOrEmpty(HostValue(lookup, "version"));
+                    Plugin.Log.LogInfo($"[TitleJoin] host data before load: asked={asked}, answered={answered}");
+                    if (answered)
+                    {
+                        System.Func<string, string> hostData = key => HostValue(lookup, key);
+                        var refusal = Compat.CompatModules.JoinRefusalLines(hostData);
+                        if (refusal.Count > 0)
+                        {
+                            foreach (var line in refusal) Plugin.Log.LogError("[TitleJoin] cannot join: " + line);
+                            UI.CoopMessagePanel.Show("Cannot join this crew yet", refusal);
+                            yield break;
+                        }
+                        Compat.CompatModules.BeforeJoinLoad(hostData);
+                    }
                 }
 
                 // PHANTOM CO-OP SAVE: enter the reserved slot-99 context. This either reuses an existing
