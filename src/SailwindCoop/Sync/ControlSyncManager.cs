@@ -660,6 +660,9 @@ namespace SailwindCoop.Sync
         /// </summary>
         private bool IsLocalOperatingRope(BoatControlState state, SaveableObject boat, RopeController rope)
         {
+            // (v0.7.1) Hand Over Hand: its hold clicks the held rope's winch (below), but a cast off brace or sheet
+            // that hauling its pair pays out has no winch clicked.
+            if (Compat.HandOverHandCompat.MovesRope(rope)) return true;
             if (state.WinchMap.TryGetValue(rope, out var winch) && winch != null)
             {
                 if (HelmStickyClickedByRef(winch) != null

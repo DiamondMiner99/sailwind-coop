@@ -7,7 +7,7 @@ ropes and dropping anchor, somebody below deck cooking or fishing while the navi
 the next leg. The host opens a lobby, friends join from a Steam invite, and everyone shares
 the same boat, the same world, and the same voyage.
 
-[![version](https://img.shields.io/badge/version-v0.7.0-blue)](../../releases)
+[![version](https://img.shields.io/badge/version-v0.7.1-blue)](../../releases)
 [![game](https://img.shields.io/badge/Sailwind-v0.41-1f6feb)](https://store.steampowered.com/app/1764530/Sailwind/)
 [![status](https://img.shields.io/badge/status-alpha-orange)](KNOWN-ISSUES.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -191,6 +191,15 @@ Items added by mods are checked as a list of item slots. A player can join a cre
 of their item mods, or has one they lack, with a warning naming the mod. Its items do not appear
 for the player without it. A join is refused only when the same slot means two different things
 on two machines.
+
+### Hand Over Hand (v0.7.1+)
+
+Compatible with **Sailwind Hand Over Hand**. With it and Sailwind Player Model on both machines,
+you see a crewmate hold, haul and coil a rope, the rope in their hands. A coil hung on a winch or
+dropped on the deck, and rope left lying, lie the same way for the whole crew, for crewmates who
+join later too. A brace or jib sheet cast off with right click is paid out for the whole crew when
+its pair is hauled. It is not checked at join; a crewmate without it sees the rope's length change
+as before.
 
 ## Install
 

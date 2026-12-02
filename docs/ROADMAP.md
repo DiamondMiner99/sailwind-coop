@@ -4,12 +4,14 @@ The one place that says where things stand, for Sailwind Co-op and the Sailwind 
 depends on. Update it at every release and whenever an item changes state. If this file and another
 doc disagree, this file wins; the older plan docs keep their design detail but not their status.
 
-Last updated: 2026-11-24.
+Last updated: 2026-12-02.
 
 ## Released
 
 | Mod | Version | Date | What |
 |-----|---------|------|------|
+| Co-op | v0.7.1 | 2026-12-02 | Sailwind Hand Over Hand compat: crewmates' held, hauled and coiled ropes shown in their hands, coils and rope left lying shared (and replayed to joiners), a cast off brace or sheet paid out for the crew. Never played with a crew. Bundles Player Model v0.2.3 |
+| Player Model | v0.2.3 | 2026-12-02 | Hand Over Hand: haul pose within reach with the rope through the hands, coiling pose, crewmates' ropes drawn by Hand Over Hand, TryGetHaulHands and TryGetCoilHands |
 | Co-op | v0.7.0 | 2026-11-29 | Mod compat round 2: TimeScale, Better Storm, Alarm Clock, Sail Customization, Hanging Hammocks, Sailor's Keepsakes, Throwing Hooks, Ship Shuffle, Better Fishing, Shattered Seas, Sea Life, Terra Incognita, HelmVR; softer item list check; name tag occlusion and crouch settings; menu pass on SailwindUi. Never played. Bundles Player Model v0.2.2 |
 | Co-op | v0.6.1 | 2026-11-24 | Sailwind 0.41: boat paint, floating items at sea, dirt and cleaning on every boat surface, and ropes auto-tied to a bollard reach the crew; save guard for the lost-saves report; crate unseal and load-timeout fixes. New packet 249, 239 to 248 still undefined. Never played. Bundles Player Model v0.2.1 |
 | Player Model | v0.2.1 | 2026-11-24 | Patterns from pictures in a folder (up to 16), Hand Over Hand haul pose (inactive without that mod), Sailwind 0.41. main and tag `b1d0ef9`, DLL md5 `b8a925c1`. Not played |

@@ -19,7 +19,7 @@ namespace SailwindCoop
     // but if the file is missing, BepInEx says so plainly instead of throwing a type-load error out of
     // whichever class touched it first.
     // (v0.7.0) 0.2.2 is the first with SailwindUi, which every panel here draws with.
-    [BepInDependency(SailwindPlayerModel.Plugin.PluginGuid, "0.2.2")]
+    [BepInDependency(SailwindPlayerModel.Plugin.PluginGuid, "0.2.3")]
     [BepInDependency(Compat.SECompat.SEGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Compat.SCFCompat.SCFGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Compat.NANDTweaksCompat.NTGuid, BepInDependency.DependencyFlags.SoftDependency)]
@@ -49,6 +49,7 @@ namespace SailwindCoop
     [BepInDependency("com.yourname.sailwind.sealifeplugin", BepInDependency.DependencyFlags.SoftDependency)]   // Sea Life
     [BepInDependency("com.terraincognita", BepInDependency.DependencyFlags.SoftDependency)]   // Terra Incognita
     [BepInDependency("com.skeptic043.sailwind.helmvr", BepInDependency.DependencyFlags.SoftDependency)]   // HelmVR
+    [BepInDependency("com.diamondminer99.handoverhand", BepInDependency.DependencyFlags.SoftDependency)]   // Hand Over Hand
     // pander33's Sailwind LAN Co-op. A mod manager keeps the two in separate folders, so both would load and patch the
     // same game methods. BepInEx checks this before loading either assembly, which matters because both are named
     // SailwindCoop with a type SailwindCoop.Plugin. It logs the reason and skips this plugin; the other is untouched.
@@ -67,7 +68,7 @@ namespace SailwindCoop
         // invalid") and skip it entirely. The "alpha" status lives as prose in the README/INSTALL only.
         // Must be a valid System.Version (BepInPlugin parses it) - no "-dev"/suffix or the plugin fails to
         // load.
-        public const string PluginVersion = "0.7.0";
+        public const string PluginVersion = "0.7.1";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }

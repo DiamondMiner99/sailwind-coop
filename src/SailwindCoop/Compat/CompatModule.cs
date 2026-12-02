@@ -233,6 +233,7 @@ namespace SailwindCoop.Compat
             Add(new SeaLifeCompat());              // 12
             Add(new HelmVRCompat());               // 13
             Add(new ShatteredSeasSmallCompat());   // 14
+            Add(new HandOverHandCompat());         // 15
             foreach (var m in _all) m.Init(config);
         }
 

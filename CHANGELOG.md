@@ -14,6 +14,29 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 > Where a release is marked **"all players must update"**, the network format changed:
 > every crew member must install that version (or newer) or sessions will fail/desync.
 
+## v0.7.1 - 2026-12-02
+
+> Built for Sailwind 0.41. **Sailwind Player Model v0.2.3** is included in the zip and installs
+> alongside co-op; co-op needs it. None of this release has been played in a live session yet.
+
+### Added
+
+- **Sailwind Hand Over Hand works in co-op.** With Hand Over Hand and Player Model on both machines:
+  - You see a crewmate hold, haul and coil a rope, the rope in their hands, lying where it lay and
+    falling where they let it go.
+  - A coil hung on a winch or dropped on the deck, and rope left lying, lie the same way for the
+    whole crew, for crewmates who join later too.
+  - A brace or jib sheet cast off with right click is paid out for the whole crew when its pair is
+    hauled.
+
+  Hand Over Hand is not checked at join; a crewmate without it sees the rope's length change as
+  before.
+
+### Known issues
+
+- Hauling and coiling with Hand Over Hand has not been tried with a crew yet. Reports from crews
+  who try it are welcome.
+
 ## v0.7.0 - 2026-11-29
 
 > Built for Sailwind 0.41. **Sailwind Player Model v0.2.2** is included in the zip and installs
