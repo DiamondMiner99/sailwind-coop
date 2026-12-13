@@ -7,8 +7,8 @@ ropes and dropping anchor, somebody below deck cooking or fishing while the navi
 the next leg. The host opens a lobby, friends join from a Steam invite, and everyone shares
 the same boat, the same world, and the same voyage.
 
-[![version](https://img.shields.io/badge/version-v0.7.1-blue)](../../releases)
-[![game](https://img.shields.io/badge/Sailwind-v0.41-1f6feb)](https://store.steampowered.com/app/1764530/Sailwind/)
+[![version](https://img.shields.io/badge/version-v0.7.2-blue)](../../releases)
+[![game](https://img.shields.io/badge/Sailwind-v1.0-1f6feb)](https://store.steampowered.com/app/1764530/Sailwind/)
 [![status](https://img.shields.io/badge/status-alpha-orange)](KNOWN-ISSUES.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -75,6 +75,9 @@ installs is refused at join, with a message naming the mismatch.
 
 Note that the `Coop.AllowModMismatch` config option is an escape hatch that also bypasses
 this check, so turning it on lets a crew with mismatched Shipyard Expansion installs in too.
+
+With Shipyard Expansion 0.13.0, paint on the parts it adds is shared too. A sail texture from its
+SailTextures folder shows only for crewmates who have the same file; others see the default texture.
 
 ### HMS Leopard (v0.2.32+)
 
@@ -302,7 +305,7 @@ MaxPlayers = 8
   session are not supported yet.
 - **Shared, host-authoritative wallet.** Money is one crew pool owned by the host; purchases
   by guests are validated against it.
-- Everyone must run the **same mod version and the same Sailwind version** (targets v0.41).
+- Everyone must run the **same mod version and the same Sailwind version** (targets v1.0).
 - Full list: **[KNOWN-ISSUES.md](KNOWN-ISSUES.md)**.
 
 ## Building from source

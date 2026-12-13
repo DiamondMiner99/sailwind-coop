@@ -4,12 +4,14 @@ The one place that says where things stand, for Sailwind Co-op and the Sailwind 
 depends on. Update it at every release and whenever an item changes state. If this file and another
 doc disagree, this file wins; the older plan docs keep their design detail but not their status.
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-12.
 
 ## Released
 
 | Mod | Version | Date | What |
 |-----|---------|------|------|
+| Co-op | v0.7.2 | 2026-12-12 | Sailwind 1.0 (Steam builds 26973952, 27169948, 27229928): crewmate market sale, mooring rope stow, floating item list across a save, axe firewood, cart "--missing--" row; Shipyard Expansion 0.13.0 paint categories. Never played. Bundles Player Model v0.2.5 |
+| Player Model | v0.2.5 | 2026-12-12 | Clean-shaven option on Facial hair (looks saved before it keep their beard); the head following the vertical look is a setting, HeadFollowsLook (off is the 0.2.3 whole-torso lean), and each player's choice shows for the crew. v0.2.4 was published and pulled the same day. Built against Sailwind build 27229928. main and tag `a45057f`, DLL md5 `69c92686` |
 | Co-op | v0.7.1 | 2026-12-02 | Sailwind Hand Over Hand compat: crewmates' held, hauled and coiled ropes shown in their hands, coils and rope left lying shared (and replayed to joiners), a cast off brace or sheet paid out for the crew. Never played with a crew. Bundles Player Model v0.2.3 |
 | Player Model | v0.2.3 | 2026-12-02 | Hand Over Hand: haul pose within reach with the rope through the hands, coiling pose, crewmates' ropes drawn by Hand Over Hand, TryGetHaulHands and TryGetCoilHands |
 | Co-op | v0.7.0 | 2026-11-29 | Mod compat round 2: TimeScale, Better Storm, Alarm Clock, Sail Customization, Hanging Hammocks, Sailor's Keepsakes, Throwing Hooks, Ship Shuffle, Better Fishing, Shattered Seas, Sea Life, Terra Incognita, HelmVR; softer item list check; name tag occlusion and crouch settings; menu pass on SailwindUi. Never played. Bundles Player Model v0.2.2 |
@@ -261,6 +263,30 @@ the first grab of a session. The repo has uncommitted work in progress from anot
   verified that the capsule stops these rays.
 
 ## Next up, in order
+
+**Co-op v0.7.2: the game updates of 2026-11-27 and 2026-12-06 (PUBLISHED 2026-12-12, never played; bundles Player Model 0.2.5).** Steam
+builds 26973952 and 27169948, both read in full against the decompiles. v0.7.0 and v0.7.1 were built on the first
+without its changes being read, so three of these were live:
+
+- A crewmate's market sale is paid only when the host finds a full crate or barrel within 20 m of the warehouse, as
+  vanilla now does, and the crewmate sees vanilla's "Failed to sell" note. The old call would also have thrown on the
+  new game, since `IslandMarket.DespawnGood` now returns whether it found one.
+- A mooring rope picked up off a bollard and put down again stows for the crew too; they saw it thrown back to the
+  bollard. Same for one put down past its length.
+- Floating items found at sea keep their place on the floating item list across a save and load (vanilla saves them
+  now). A reloaded one read as a crate set down somewhere and, in a crew, was kept out at sea for good.
+- The axe: firewood from a chopped crate, barrel or box reaches the crew.
+- A cart's "--missing--" row does nothing when clicked; co-op threw on it.
+- Shipyard Expansion 0.13.0 (pre-release, 2026-12-12) paints its own parts in extra paint categories after the five
+  stock ones. Co-op cut received paint to five, so a crewmate's SE parts went unpainted and two players at a shipyard
+  sent the boat's paint back and forth; the extra colors now go to the crew. Checked against SE 0.12.2 and 0.13.0:
+  nothing else co-op reads changed (sail data format, SailDataManager, asset bundles, the three config flags). A
+  sail texture from SE's new SailTextures folder shows only for crewmates who have the same file; others see the
+  default texture.
+
+Steam build 27229928 (installed 2026-12-12) was read too and needs nothing from co-op: its NPC boat force changes run
+only on the host, where co-op already keeps NPC boats, and its boat push, pointer, shipyard UI, shop and resolution
+changes touch nothing co-op patches. Co-op builds against it.
 
 **Co-op v0.7.0: mod compatibility, round 2 (PUBLISHED 2026-11-29; the notes below are kept for the v0.8.0 work).** Design in
 `docs/plans/2026-11-18-v070-mod-compat-round-2.md`. Build order:

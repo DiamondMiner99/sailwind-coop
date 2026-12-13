@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -106,13 +107,22 @@ namespace SailwindCoop.Patches
     ///
     /// Every machine, solo included, also remembers what its own spawner made, and a crewmate also remembers
     /// the host's that reach it (ItemSpawnedPacket.FarLod, NetworkSaveData.FarLod and ItemResyncPacket.FloatingLoot
-    /// carry membership of this list; not vanilla's farLod, which some food prefabs also have set). Vanilla never saves these and culls them once they are left behind, and the co-op range-cull
-    /// guard in ItemPatches.OnDestroyItem uses this list to let that cull happen.
+    /// carry membership of this list; not vanilla's farLod, which some food prefabs also have set). Vanilla culls
+    /// these once they are left behind, and the co-op range-cull guard in ItemPatches.OnDestroyItem uses this list
+    /// to let that cull happen.
+    ///
+    /// Since the game update of 2026-11-27 vanilla saves them too (Spawn calls RegisterToSave). The list goes into
+    /// the save with them, under modData key SaveKey, and comes back on load; without that a reloaded one read as
+    /// a crate the guard must keep, and in a crew it stayed out at sea for good, saved again every session.
     /// </summary>
     [HarmonyPatch(typeof(RandomFloatingItemSpawner), "Spawn")]
     public static class RandomFloatingItemSpawnerPatch
     {
+        private const string SaveKey = "SailwindCoop.FloatingLoot";
+
         private static readonly HashSet<ShipItem> _loot = new HashSet<ShipItem>();
+        // Host rolls never sent to the crew (out of range at spawn): their cull stays on this machine.
+        private static readonly HashSet<ShipItem> _unsent = new HashSet<ShipItem>();
         internal static bool Capturing;
         internal static ShipItem Captured;
 
@@ -121,9 +131,70 @@ namespace SailwindCoop.Patches
         /// <summary>True for a floating item this machine's own spawner made, or one a crewmate sent.</summary>
         public static bool IsLoot(ShipItem item) => item != null && _loot.Contains(item);
 
+        /// <summary>True for a host roll that was never sent to the crew.</summary>
+        public static bool IsUnsent(ShipItem item) => item != null && _unsent.Contains(item);
+
         public static void Forget(ShipItem item)
         {
-            if (item != null) _loot.Remove(item);
+            if (item == null) return;
+            _loot.Remove(item);
+            _unsent.Remove(item);
+        }
+
+        /// <summary>
+        /// SaveModData: write the ids of the loot that is still around. Never throws: an exception here would leave
+        /// vanilla's save busy for the rest of the session (the lost-saves report).
+        /// </summary>
+        internal static void WriteToSave()
+        {
+            try
+            {
+                if (GameState.modData == null) return;
+                var ids = new List<string>();
+                foreach (var item in _loot)
+                {
+                    if (item == null) continue;
+                    var prefab = item.GetComponent<SaveablePrefab>();
+                    if (prefab != null && prefab.instanceId != 0) ids.Add(prefab.instanceId.ToString(CultureInfo.InvariantCulture));
+                }
+                if (ids.Count == 0) GameState.modData.Remove(SaveKey);
+                else GameState.modData[SaveKey] = string.Join(",", ids);
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning($"[ITEM] Floating item list not saved: {e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// LoadModData: vanilla has just spawned the save's world items, so the saved ids can be matched to them.
+        /// A save from before this build has no key and restores nothing, as before.
+        /// </summary>
+        internal static void ReadFromSave()
+        {
+            try
+            {
+                _loot.Clear();
+                _unsent.Clear();
+                if (GameState.modData == null || !GameState.modData.TryGetValue(SaveKey, out string saved) || string.IsNullOrEmpty(saved))
+                    return;
+                var ids = new HashSet<int>();
+                foreach (var part in saved.Split(','))
+                    if (int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) && id != 0) ids.Add(id);
+                var prefabs = SaveLoadManager.instance != null ? SaveLoadManager.instance.GetCurrentPrefabs() : null;
+                if (prefabs == null || ids.Count == 0) return;
+                foreach (var prefab in prefabs)
+                {
+                    if (prefab == null || !ids.Contains(prefab.instanceId)) continue;
+                    var item = prefab.GetComponent<ShipItem>();
+                    if (item != null) _loot.Add(item);
+                }
+                VerboseLogger.Log("ITEM", "LOAD", $"Floating items from the save: {_loot.Count} of {ids.Count} found");
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning($"[ITEM] Floating item list not restored: {e.Message}");
+            }
         }
 
         /// <summary>
@@ -141,7 +212,11 @@ namespace SailwindCoop.Patches
         }
 
         /// <summary>Drop entries whose item no longer exists. The live ones stay, they are still loot.</summary>
-        public static void Prune() => _loot.RemoveWhere(i => i == null);
+        public static void Prune()
+        {
+            _loot.RemoveWhere(i => i == null);
+            _unsent.RemoveWhere(i => i == null);
+        }
 
         [HarmonyPrefix]
         public static bool Prefix()
@@ -176,11 +251,12 @@ namespace SailwindCoop.Patches
             var cam = Camera.main;
             if (cam == null || Vector3.Distance(cam.transform.position, item.transform.position) > 800f)
             {
+                _unsent.Add(item);
                 VerboseLogger.Log("ITEM", "SPAWN", $"Floating item {item.name} spawned out of range; not sent to the crew");
                 return;
             }
 
-            // Never registered to save, as in vanilla, or a load would bring it back as a saved item.
+            // Vanilla's RegisterToSave has given it an id since the 2026-11-27 game update; this covers an older game.
             var prefab = item.GetComponent<SaveablePrefab>();
             if (prefab == null) return;
             if (prefab.instanceId == 0) prefab.instanceId = Random.Range(1, int.MaxValue);
@@ -190,9 +266,26 @@ namespace SailwindCoop.Patches
         }
     }
 
+    /// <summary>Puts the floating item list in the save (see RandomFloatingItemSpawnerPatch).</summary>
+    [HarmonyPatch(typeof(SaveLoadManager), nameof(SaveLoadManager.SaveModData))]
+    public static class FloatingLootSavePatch
+    {
+        [HarmonyPostfix]
+        public static void Postfix() => RandomFloatingItemSpawnerPatch.WriteToSave();
+    }
+
+    /// <summary>Reads the floating item list back after vanilla has spawned the save's world items.</summary>
+    [HarmonyPatch(typeof(SaveLoadManager), nameof(SaveLoadManager.LoadModData))]
+    public static class FloatingLootLoadPatch
+    {
+        [HarmonyPostfix]
+        public static void Postfix() => RandomFloatingItemSpawnerPatch.ReadFromSave();
+    }
+
     /// <summary>
-    /// Hands RandomFloatingItemSpawnerPatch the item its Spawn instantiates. ShipItem.Awake runs inside that
-    /// Instantiate call and is the only Awake in the ShipItem hierarchy, and the new item is a scene root.
+    /// Hands RandomFloatingItemSpawnerPatch the item its Spawn instantiates, and ShipItemAxeChopPatch the firewood
+    /// its ChopItem instantiates. ShipItem.Awake runs inside that Instantiate call and is the only Awake in the
+    /// ShipItem hierarchy, and the new item is a scene root.
     /// </summary>
     [HarmonyPatch(typeof(ShipItem), "Awake")]
     public static class FloatingLootCapturePatch
@@ -200,9 +293,45 @@ namespace SailwindCoop.Patches
         [HarmonyPostfix]
         public static void Postfix(ShipItem __instance)
         {
-            if (!RandomFloatingItemSpawnerPatch.Capturing || RandomFloatingItemSpawnerPatch.Captured != null) return;
             if (__instance.transform.parent != null) return;
+            ShipItemAxeChopPatch.Captured?.Add(__instance);
+            if (!RandomFloatingItemSpawnerPatch.Capturing || RandomFloatingItemSpawnerPatch.Captured != null) return;
             RandomFloatingItemSpawnerPatch.Captured = __instance;
+        }
+    }
+
+    /// <summary>
+    /// The axe (game update of 2026-11-27). Chopping an empty crate, barrel or box makes its firewood with a bare
+    /// Instantiate and then destroys the item, and the destroy does sync: everyone lost the crate and only the
+    /// chopper got the firewood, the same shape as the tobacco pack below. Vanilla runs as it is; the pieces it
+    /// makes are caught as they wake and sent once they have latched onto the boat.
+    /// </summary>
+    [HarmonyPatch(typeof(ShipItemAxe), "ChopItem")]
+    public static class ShipItemAxeChopPatch
+    {
+        // Not null only while a ChopItem runs on this machine for its own player. ChopItem never nests.
+        internal static List<ShipItem> Captured;
+
+        [HarmonyPrefix]
+        public static void Prefix()
+        {
+            Captured = null;
+            if (!Plugin.IsMultiplayer) return;
+            var manager = ItemSyncManager.Instance;
+            if (manager == null || manager.IsApplyingRemoteState) return;
+            Captured = new List<ShipItem>();
+        }
+
+        [HarmonyFinalizer]
+        public static void Finalizer()
+        {
+            var pieces = Captured;
+            Captured = null;
+            if (pieces == null || pieces.Count == 0) return;
+            var manager = ItemSyncManager.Instance;
+            if (manager == null) return;
+            VerboseLogger.Log("ITEM", "SPAWN", $"Axe made {pieces.Count} firewood; sending to the crew");
+            manager.StartCoroutine(ShipItemTobaccoPackCutPatch.BroadcastWhenLatched(manager, pieces));
         }
     }
 
@@ -246,7 +375,7 @@ namespace SailwindCoop.Patches
 
         // Wait for the pieces to latch onto the boat they landed on. Sent earlier they go out in world coordinates,
         // and a crewmate's copy of a moving boat is not in the same spot, so they could land beside it.
-        private static IEnumerator BroadcastWhenLatched(ItemSyncManager manager, List<ShipItem> pieces)
+        internal static IEnumerator BroadcastWhenLatched(ItemSyncManager manager, List<ShipItem> pieces)
         {
             yield return new WaitForSecondsRealtime(0.3f);
             foreach (var piece in pieces)

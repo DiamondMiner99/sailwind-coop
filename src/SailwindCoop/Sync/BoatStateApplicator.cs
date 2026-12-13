@@ -964,7 +964,9 @@ namespace SailwindCoop.Sync
                 }).ToList(),
                 partActiveOptions = partOptions,
                 // (0.41) The host's paint. Null (paint sync off, or nothing valid sent) keeps this machine's own.
-                customColors = ShipyardSyncManager.PaintSyncOn ? ShipyardSyncManager.SanitizeColors(data.CustomColors) : null
+                customColors = ShipyardSyncManager.PaintSyncOn
+                    ? ShipyardSyncManager.SanitizeColors(data.CustomColors, customization.GetComponent<BoatCustomColors>())
+                    : null
             };
 
             customization.LoadData(saveData);

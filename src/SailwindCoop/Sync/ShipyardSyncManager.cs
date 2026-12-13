@@ -648,17 +648,40 @@ namespace SailwindCoop.Sync
         /// (0.41) A received paint array in a form vanilla can take, or null to leave the boat's paint alone.
         /// BoatCustomColors.LoadColors indexes five parts and PrefabsDirectory.sailColors with no bounds checks,
         /// and keeps the array it is given, so this always returns a fresh copy.
+        ///
+        /// Shipyard Expansion 0.13.0 adds paint categories of its own after the five stock ones, in the same array
+        /// (its PaintPatches grow it to 5 + its part count for the boat and paint index 5 and up). The copy is
+        /// sized to what this machine's copy of the boat holds (local, its BoatCustomColors), because SE indexes
+        /// its part list with no bounds check and only grows an array of five or fewer. An entry the sender did
+        /// not send, or one this machine cannot show, keeps this machine's own color. Cutting the array to five
+        /// made SE reset its categories to unpainted, and the next shipyard poll then read the longer array as a
+        /// local repaint and sent it back, back and forth for as long as two players stood at the shipyard.
         /// </summary>
-        internal static int[] SanitizeColors(int[] colors)
+        internal static int[] SanitizeColors(int[] colors, BoatCustomColors local)
         {
             if (colors == null || colors.Length < 5) return null;
             var palette = PrefabsDirectory.instance != null ? PrefabsDirectory.instance.sailColors : null;
             if (palette == null) return null;
-            var copy = new int[5];
-            for (int i = 0; i < 5; i++)
+
+            // A boat whose BoatCustomColors has not woken yet (a join, before it streams in) has no array to read;
+            // then the sender's length stands, which matches here because the join gate refuses a crew whose
+            // Shipyard Expansion versions differ.
+            int[] current = null;
+            try { current = local != null ? local.GetCurrentColors() : null; }
+            catch { current = null; }
+            int length = current != null ? Mathf.Max(5, current.Length) : colors.Length;
+
+            var copy = new int[length];
+            for (int i = 0; i < length; i++)
             {
-                if (colors[i] != -1 && (colors[i] < 0 || colors[i] >= palette.Length)) return null;
-                copy[i] = colors[i];
+                int own = current != null && i < current.Length ? current[i] : -1;
+                int c = i < colors.Length ? colors[i] : own;
+                if (c != -1 && (c < 0 || c >= palette.Length))
+                {
+                    if (i < 5) return null;
+                    c = own;
+                }
+                copy[i] = c;
             }
             return copy;
         }
@@ -1296,7 +1319,10 @@ namespace SailwindCoop.Sync
             if (localBoat != null && localBoat.gameObject.name == packet.BoatName)
             {
                 // (0.41) Paint, as applied. A packet without usable paint left ours alone, so the cache stays.
-                var appliedColors = PaintSyncOn ? SanitizeColors(packet.CustomColors) : null;
+                // Read back from the boat: the array it now holds is the one the next poll compares against.
+                var paint = localBoat.GetComponent<SaveableBoatCustomization>()?.GetComponent<BoatCustomColors>();
+                var appliedColors = PaintSyncOn && paint != null && SanitizeColors(packet.CustomColors, paint) != null
+                    ? paint.GetCurrentColors() : null;
                 if (appliedColors != null) _lastCustomColors = appliedColors;
                 // A paint-only packet rebuilt nothing, so the structure caches still describe this boat.
                 if (packet.ColorsOnly) return;
@@ -1333,7 +1359,7 @@ namespace SailwindCoop.Sync
             }
 
             // (0.41) Paint. Null leaves this boat's paint as it is (vanilla LoadData skips a null array).
-            var colors = PaintSyncOn ? SanitizeColors(packet.CustomColors) : null;
+            var colors = PaintSyncOn ? SanitizeColors(packet.CustomColors, customization.GetComponent<BoatCustomColors>()) : null;
             if (packet.CustomColors != null && PaintSyncOn && colors == null)
                 Plugin.Log.LogWarning($"ShipyardSync: ignoring paint for {boat.gameObject.name} that this machine cannot show ({string.Join(",", packet.CustomColors)})");
 

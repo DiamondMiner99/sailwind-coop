@@ -115,18 +115,20 @@ namespace SailwindCoop.Patches
                 && Camera.main != null
                 && Vector3.Distance(Camera.main.transform.position, __instance.transform.position) > 300f)
             {
-                // 0.41 floating items found at sea are passing scenery to vanilla: never saved, culled once left
-                // behind. Kept alive here, vanilla would log and retry the cull every physics step for the rest
-                // of the session. An unsent one (no id), a crewmate's own roll, or a crewmate's copy of one the
-                // host shared is culled locally, the vanilla way, since the host owns the shared ones' lifetime.
-                // The host's shared ones skip the guard so the destroy reaches the crew and their copies go too.
-                // One someone is holding or carrying keeps the guard.
+                // 0.41 floating items found at sea are passing scenery to vanilla: culled once left behind. Kept
+                // alive here, vanilla would log and retry the cull every physics step for the rest of the
+                // session. An unsent one, a crewmate's own roll, or a crewmate's copy of one the host shared is
+                // culled locally, the vanilla way, since the host owns the shared ones' lifetime. The host's
+                // shared ones skip the guard so the destroy reaches the crew and their copies go too; since the
+                // 2026-11-27 game update that includes ones from the save or rolled before hosting, which a
+                // joiner gets with the world. One someone is holding or carrying keeps the guard.
                 var lootPrefab = RandomFloatingItemSpawnerPatch.IsLoot(__instance) ? __instance.GetComponent<SaveablePrefab>() : null;
                 bool lootHeld = lootPrefab != null && (__instance.held != null
                     || (lootPrefab.instanceId != 0 && ItemSyncManager.Instance?.IsItemHeld(lootPrefab.instanceId) == true));
                 if (lootPrefab != null && !lootHeld)
                 {
-                    bool localOnly = lootPrefab.instanceId == 0 || !Plugin.IsHost;
+                    bool localOnly = !Plugin.IsHost || lootPrefab.instanceId == 0
+                        || RandomFloatingItemSpawnerPatch.IsUnsent(__instance);
                     // Host, while a crewmate joins: the joiner's snapshot already holds this item and the joiner
                     // spawns its world items seconds later, so a destroy sent now would miss it and leave a
                     // phantom there for the session. Vanilla retries the cull every physics step, so it goes
@@ -334,6 +336,10 @@ namespace SailwindCoop.Patches
             if (!Plugin.IsMultiplayer) return true;
             if (ItemSyncManager.Instance?.IsApplyingRemoteState == true) return true;
             if (index < 0 || index >= __instance.cargo.Count) return true; // let vanilla handle/no-op
+            // An item destroyed while the cart list is open stays as a null entry, which the game shows as
+            // "--missing--" since its December 2026 update. There is nothing to withdraw, and vanilla would throw on
+            // it before charging anything, so the click does nothing.
+            if (__instance.cargo[index] == null) return false;
 
             if (Plugin.IsHost)
             {

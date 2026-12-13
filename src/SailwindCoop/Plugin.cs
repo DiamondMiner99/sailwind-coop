@@ -68,7 +68,7 @@ namespace SailwindCoop
         // invalid") and skip it entirely. The "alpha" status lives as prose in the README/INSTALL only.
         // Must be a valid System.Version (BepInPlugin parses it) - no "-dev"/suffix or the plugin fails to
         // load.
-        public const string PluginVersion = "0.7.1";
+        public const string PluginVersion = "0.7.2";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
@@ -275,6 +275,10 @@ namespace SailwindCoop
             // to say why, so say it here. ShipItem.buoyancy is new in 0.41.
             if (typeof(ShipItem).GetField("buoyancy") == null)
                 Log.LogError($"{PluginName} v{PluginVersion} needs Sailwind 0.41 or newer; this game reports {Application.version}. Co-op will not work properly until the game is updated.");
+            // Built against Sailwind 1.0 (game update of 2026-12-06), where IslandMarket.DespawnGood started
+            // returning whether it found the crate. Against an older build a guest's market sale fails on the host.
+            else if (AccessTools.Method(typeof(IslandMarket), "DespawnGood")?.ReturnType != typeof(bool))
+                Log.LogError($"{PluginName} v{PluginVersion} needs Sailwind 1.0 or newer; this game reports {Application.version}. Co-op will not work properly until the game is updated.");
 
             // (v0.2.32) Mod-compat soft-detect: every module must init in Awake so the composed
             // lobby-data / handshake token (CompatRegistry.ModSignature) is ready before any lobby

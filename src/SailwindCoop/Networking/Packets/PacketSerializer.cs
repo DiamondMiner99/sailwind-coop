@@ -1212,7 +1212,7 @@ namespace SailwindCoop.Networking.Packets
             writer.Write(packet.ColorsOnly);
         }
 
-        // (0.41) Boat paint arrays. -1 = null. Paint has five parts; anything far past that is not paint.
+        // (0.41) Boat paint arrays. -1 = null. Five stock parts, plus Shipyard Expansion 0.13.0 categories after them; anything far past that is not paint.
         private const int MaxCustomColors = 64;
 
         private static void WriteIntArrayOrNull(BinaryWriter writer, int[] values)

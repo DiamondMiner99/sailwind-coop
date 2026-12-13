@@ -14,6 +14,33 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 > Where a release is marked **"all players must update"**, the network format changed:
 > every crew member must install that version (or newer) or sessions will fail/desync.
 
+## v0.7.2 - 2026-12-12
+
+> Built for Sailwind 1.0, and needs it. **Sailwind Player Model v0.2.5** is included in the zip and
+> installs alongside co-op. None of this release has been played in a live session yet.
+
+### Added
+
+- With Shipyard Expansion 0.13.0, paint on the parts it adds shows the same for the whole crew.
+
+### Fixed
+
+- On Sailwind 1.0, a crewmate's sale at a market failed on the host. A sale pays when a full crate or
+  barrel of that good is at the warehouse, and the crewmate sees the game's "Failed to sell" note
+  when there is none.
+- A mooring rope picked up off a bollard and put down again, or put down past its length, showed as
+  thrown back to the bollard on crewmates' screens.
+- In a crew, a floating item found at sea stayed out at sea for good after a reload and was saved
+  again every session.
+- Firewood chopped with the axe showed only for the player who chopped it, while the crate, barrel or
+  box was gone for everyone.
+- Clicking a cart's "--missing--" row wrote errors to the log.
+
+### Known issues
+
+- A sail texture from Shipyard Expansion's SailTextures folder shows only for crewmates who have the
+  same file. Others see the default texture.
+
 ## v0.7.1 - 2026-12-02
 
 > Built for Sailwind 0.41. **Sailwind Player Model v0.2.3** is included in the zip and installs

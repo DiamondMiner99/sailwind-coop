@@ -574,6 +574,18 @@ namespace SailwindCoop.Patches
             private static readonly AccessTools.FieldRef<PickupableBoatMooringRope, Vector3> InitialPosRef =
                 AccessTools.FieldRefAccess<PickupableBoatMooringRope, Vector3>("initialPos");
 
+            // Game update of 2026-11-27: a rope just picked up off a bollard only ties to one within 1 m when put
+            // down. Missing on an older game, which reads as false, the old behavior.
+            private static readonly AccessTools.FieldRef<PickupableBoatMooringRope, bool> JustUnmooredRef =
+                AccessTools.DeclaredField(typeof(PickupableBoatMooringRope), "justUnmoored") != null
+                    ? AccessTools.FieldRefAccess<PickupableBoatMooringRope, bool>("justUnmoored")
+                    : null;
+
+            // Game update of 2026-12-06: no auto-tie once the rope is out past its length. Vanilla compares the
+            // SQUARED distance from the hanger with this static (900), so the mirror below does too.
+            private static readonly System.Reflection.FieldInfo MaxLengthField =
+                AccessTools.DeclaredField(typeof(PickupableBoatMooringRope), "maxLength");
+
             // (0.41) The bollard this drop is about to auto-tie to, found by the prefix. OnDrop never nests.
             private static GPButtonDockMooring _autoTieTarget;
             private static Vector3 _autoTiePos;
@@ -641,7 +653,9 @@ namespace SailwindCoop.Patches
                 {
                     if (__instance.IsMoored()) return;
                     Vector3 pos = __instance.transform.position;
-                    float best = Vector3.Distance(pos, InitialParentRef(__instance).TransformPoint(InitialPosRef(__instance)));
+                    float fromHanger = Vector3.Distance(pos, InitialParentRef(__instance).TransformPoint(InitialPosRef(__instance)));
+                    float best = fromHanger;
+                    if (JustUnmooredRef != null && JustUnmooredRef(__instance)) best = 1f;
                     foreach (var col in Physics.OverlapSphere(pos, 10f))
                     {
                         var mooring = col.GetComponent<GPButtonDockMooring>();
@@ -654,6 +668,9 @@ namespace SailwindCoop.Patches
                             _autoTiePos = col.transform.position;
                         }
                     }
+                    if (_autoTieTarget != null && MaxLengthField != null
+                        && !(fromHanger * fromHanger < (float)MaxLengthField.GetValue(null)))
+                        _autoTieTarget = null; // vanilla stows it instead
                 }
                 catch { _autoTieTarget = null; /* fields moved: announce a plain release, the old behavior */ }
             }

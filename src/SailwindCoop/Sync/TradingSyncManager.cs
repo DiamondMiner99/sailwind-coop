@@ -686,6 +686,7 @@ namespace SailwindCoop.Sync
                 {
                     case 2: msg = "Not enough money."; break;
                     case 3: msg = "Nothing to sell."; break;
+                    case 4: msg = "Failed to sell!\nCrate/barrel not full\nor missing."; break; // vanilla's own text
                     default: msg = "Out of stock."; break; // reason 1
                 }
                 NotificationUi.instance?.ShowNotification(msg, 3f);
@@ -943,10 +944,20 @@ namespace SailwindCoop.Sync
                     ? CurrencyMarket.instance.GetSellPriceInCurrency((Currency)currency, basePrice, withConversionFee)
                     : basePrice;
 
-                // SellGood updates supply, DespawnGood destroys item
-                // DestroyItem is already patched to sync destruction
+                // DespawnGood destroys the crate or barrel (DestroyItem is patched to sync that) and, since the
+                // December 2026 game update, says whether it found one: full, and within 20 m of the warehouse.
+                // Vanilla's own sell now pays only when it did, so the guest's sale does the same. Vanilla shows
+                // its "Failed to sell" note on this screen when it finds none; the guest gets it instead.
+                bool despawned;
+                using (Patches.NotificationSilence.Scope())
+                    despawned = market.DespawnGood(goodIndex);
+                if (!despawned)
+                {
+                    VerboseLogger.Log("TRADING", "REJECT", $"No full crate of good {goodIndex} at the warehouse");
+                    SendMarketTradeResult(requester, false, 4, currency, 0, false);
+                    return;
+                }
                 market.SellGood(goodIndex);
-                market.DespawnGood(goodIndex);
 
                 PlayerGold.currency[currency] += price;
 
