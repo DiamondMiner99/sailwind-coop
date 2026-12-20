@@ -1,4 +1,4 @@
-Sailwind Co-op v0.7.2  [game v1.0]
+Sailwind Co-op v0.7.3  [game v1.0.5]
 
 This version needs the Sailwind Player Model mod. It is included in this zip and installs
 alongside co-op. If you already have Sailwind Player Model installed, this zip overwrites it

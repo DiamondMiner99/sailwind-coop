@@ -56,8 +56,13 @@ namespace SailwindCoop.Sync
         private static readonly Dictionary<PickupableBoatMooringRope, ThrowFlight> _thrown =
             new Dictionary<PickupableBoatMooringRope, ThrowFlight>();
 
-        /// <summary>Vanilla's throw duration (PickupableBoatMooringRope.ThrowRopeSequence).</summary>
-        private const float ThrowFlightSeconds = 0.8f;
+        /// <summary>Vanilla's throw duration (PickupableBoatMooringRope.ThrowRopeSequence): 0.8 s, and 0.5 s since
+        /// build 27539301, which also moors the rope at the end of it (the overload that takes the cleat).</summary>
+        private static readonly float ThrowFlightSeconds =
+            HarmonyLib.AccessTools.DeclaredMethod(typeof(PickupableBoatMooringRope), "ThrowRopeSequence",
+                new[] { typeof(Vector3), typeof(GPButtonDockMooring) }) != null ? 0.5f : 0.8f;
+        /// <summary>The lerp's divisor, 0.8 s in both versions of the sequence.</summary>
+        private const float ThrowLerpSeconds = 0.8f;
 
         public static bool IsRemotelyHeld(PickupableBoatMooringRope rope)
         {
@@ -391,7 +396,7 @@ namespace SailwindCoop.Sync
                     }
 
                     rope.transform.position = Vector3.Lerp(
-                        rope.transform.position, flight.Target, flight.Elapsed / ThrowFlightSeconds);
+                        rope.transform.position, flight.Target, flight.Elapsed / ThrowLerpSeconds);
                     // Wall-clock by intent. On scaled time a machine that pauses mid-flight stops aging the
                     // entry entirely, so the rope hangs halfway to the cleat until that player unpauses.
                     flight.Elapsed += Time.unscaledDeltaTime;

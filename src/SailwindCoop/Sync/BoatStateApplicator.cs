@@ -726,8 +726,12 @@ namespace SailwindCoop.Sync
                 var localPosition = data.Position + offset;
                 // Add small Y offset so boat drops naturally onto water (avoids physics glitches)
                 localPosition.y += 1f;
+                var prevJoinPos = boat.transform.position;
                 boat.transform.position = localPosition;
                 boat.transform.rotation = data.Rotation;
+                // Kinematic for only ~0.1 s of real time, possibly with no physics step in it (host paused), so
+                // the safety monitor may never see it kinematic and forget the old pose.
+                BoatUtility.NoteBoatTeleport(boat, localPosition - prevJoinPos);
 
                 // Clear velocities to prevent physics chaos
                 if (rb != null)

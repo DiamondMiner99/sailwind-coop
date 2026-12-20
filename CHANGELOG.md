@@ -14,6 +14,23 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 > Where a release is marked **"all players must update"**, the network format changed:
 > every crew member must install that version (or newer) or sessions will fail/desync.
 
+## v0.7.3 - 2026-12-20
+
+> Built for Sailwind 1.0.5. **Sailwind Player Model v0.2.6** is included in the zip and installs
+> alongside co-op. None of this release has been played in a live session yet.
+
+### Fixed
+
+- On Sailwind 1.0.5, the pause menu sat below the game's settings scroll, and its Settings button did
+  nothing.
+- On a crewmate's screen, the boat could stay behind where the host has it after joining or after a
+  lag spike.
+- A mooring rope put down near a towing cleat (Towable Boats) on its own boat tied the boat to itself.
+- Putting a boat into a shipyard stowed other boats' anchors on your screen only.
+- Crewmates heard a light knock when the boat hit something hard enough to damage it.
+- After a join from the main menu failed to load, the menu scroll sat too high, the save list was off
+  screen and the sound stayed off.
+
 ## v0.7.2 - 2026-12-12
 
 > Built for Sailwind 1.0, and needs it. **Sailwind Player Model v0.2.5** is included in the zip and

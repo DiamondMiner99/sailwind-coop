@@ -68,7 +68,7 @@ namespace SailwindCoop
         // invalid") and skip it entirely. The "alpha" status lives as prose in the README/INSTALL only.
         // Must be a valid System.Version (BepInPlugin parses it) - no "-dev"/suffix or the plugin fails to
         // load.
-        public const string PluginVersion = "0.7.2";
+        public const string PluginVersion = "0.7.3";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }

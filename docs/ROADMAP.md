@@ -10,6 +10,8 @@ Last updated: 2026-12-12.
 
 | Mod | Version | Date | What |
 |-----|---------|------|------|
+| Co-op | v0.7.3 | 2026-12-20 | Sailwind 1.0.5 (Steam build 27539301): RigidbodySafetyMonitor no longer undoes guest boat teleports (BoatUtility.NoteBoatTeleport), ropes tie on at the end of the throw (self-tow guard moved to MoorTo, 0.5 s replay), shipyard anchor reset scoped to the shipyard's boat, guest heavy impact sound, failed title join restores the menu in place. Never played. Bundles Player Model v0.2.6 |
+| Player Model | v0.2.6 | 2026-12-20 | Sailwind 1.0.5: pause menu placed from where the title scroll rests (Start prefix, copied tween stripped), Enable/DisableSettingsMenu called with their new instant flag. Built against Sailwind build 27539301 |
 | Co-op | v0.7.2 | 2026-12-12 | Sailwind 1.0 (Steam builds 26973952, 27169948, 27229928): crewmate market sale, mooring rope stow, floating item list across a save, axe firewood, cart "--missing--" row; Shipyard Expansion 0.13.0 paint categories. Never played. Bundles Player Model v0.2.5 |
 | Player Model | v0.2.5 | 2026-12-12 | Clean-shaven option on Facial hair (looks saved before it keep their beard); the head following the vertical look is a setting, HeadFollowsLook (off is the 0.2.3 whole-torso lean), and each player's choice shows for the crew. v0.2.4 was published and pulled the same day. Built against Sailwind build 27229928. main and tag `a45057f`, DLL md5 `69c92686` |
 | Co-op | v0.7.1 | 2026-12-02 | Sailwind Hand Over Hand compat: crewmates' held, hauled and coiled ropes shown in their hands, coils and rope left lying shared (and replayed to joiners), a cast off brace or sheet paid out for the crew. Never played with a crew. Bundles Player Model v0.2.3 |

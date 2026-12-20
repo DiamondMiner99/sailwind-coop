@@ -17,6 +17,46 @@ namespace SailwindCoop.Sync
         private static Dictionary<SaveableObject, RopeController[]> _cachedRopes =
             new Dictionary<SaveableObject, RopeController[]>();
 
+        // Build 27539301 put a RigidbodySafetyMonitor on the stock boats: after each physics step, a moving hull
+        // that went more than 5 m since the last one is put back where it was, with its old velocity. Co-op moves
+        // a guest's hull by writing its position (join placement, catch-up snaps), and the monitor would undo each
+        // of those, and the next snap after it, and so on. Looked up by name so a game without the class still
+        // loads this one.
+        private static System.Type _safetyMonitorType;
+        private static System.Reflection.MethodInfo _safetyOnWorldShift;
+        private static bool _safetyResolved, _safetyFailed;
+
+        /// <summary>
+        /// Call after moving a boat by writing its transform. Moves the boat's safety monitor's last safe pose by
+        /// the same amount, as the game does for its own floating-origin shift, so the monitor does not take the
+        /// move for a physics glitch and put the boat back. No-op for a boat without one (modded hulls, older
+        /// games). Never throws.
+        /// </summary>
+        public static void NoteBoatTeleport(Component boat, Vector3 delta)
+        {
+            if (boat == null || _safetyFailed || delta.sqrMagnitude < 1e-6f) return;
+            try
+            {
+                if (!_safetyResolved)
+                {
+                    _safetyResolved = true;
+                    _safetyMonitorType = AccessTools.TypeByName("RigidbodySafetyMonitor");
+                    if (_safetyMonitorType != null)
+                        _safetyOnWorldShift = AccessTools.Method(_safetyMonitorType, "OnWorldShift", new[] { typeof(Vector3) });
+                    if (_safetyMonitorType != null && _safetyOnWorldShift == null)
+                        Plugin.Log.LogWarning("[Boat] RigidbodySafetyMonitor.OnWorldShift not found; a boat teleport may be undone by the game");
+                }
+                if (_safetyOnWorldShift == null) return;
+                var monitor = boat.GetComponent(_safetyMonitorType);
+                if (monitor != null) _safetyOnWorldShift.Invoke(monitor, new object[] { delta });
+            }
+            catch (System.Exception e)
+            {
+                _safetyFailed = true;
+                Plugin.Log.LogWarning("[Boat] Could not tell the boat's safety monitor about a teleport: " + e.GetBaseException().Message);
+            }
+        }
+
         /// <summary>
         /// Find all boats in the scene (cached until ClearCaches is called - lobby lifecycle events
         /// and boat spawn/activation invalidate it; see the field comment above).

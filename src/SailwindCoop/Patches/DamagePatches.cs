@@ -191,6 +191,46 @@ namespace SailwindCoop.Patches
         }
 
         /// <summary>
+        /// Build 27539301: Impact returns whether the hit did damage, and BoatImpactSounds plays the heavy crash
+        /// only then, a light knock otherwise. A guest skips Impact (the host owns damage), so the guest heard
+        /// only knocks. Answer as vanilla would for the hit, without the damage or its cooldown, so the guest
+        /// hears the crash the host does. Only where Impact returns bool.
+        /// </summary>
+        [HarmonyPatch(typeof(BoatDamage), "Impact")]
+        public static class BoatDamageGuestImpactSoundPatch
+        {
+            private static readonly AccessTools.FieldRef<BoatDamage, Rigidbody> Body =
+                AccessTools.FieldRefAccess<BoatDamage, Rigidbody>("rigidbody");
+            private static readonly System.Reflection.MethodInfo IsMoored =
+                AccessTools.Method(typeof(BoatDamage), "BoatIsMoored");
+
+            static bool Prepare()
+            {
+                var m = AccessTools.Method(typeof(BoatDamage), "Impact", new[] { typeof(Collider), typeof(float) });
+                return m != null && m.ReturnType == typeof(bool);
+            }
+
+            [HarmonyPostfix]
+            public static void Postfix(BoatDamage __instance, Collider other, ref bool __result)
+            {
+                if (__result || !Plugin.IsMultiplayer || Plugin.IsHost || other == null) return;
+                try
+                {
+                    if (GameState.sleeping && IsMoored != null && (bool)IsMoored.Invoke(__instance, null)) return;
+                    if (other.CompareTag("OceanBottom")) return;
+                    var body = Body(__instance);
+                    if (body == null || body.velocity.magnitude < __instance.minimumImpactVelocity) return;
+                    if (other.GetComponentInParent<ItemRigidbody>() != null) return;
+                    if (ShipyardSyncManager.HasActiveSuppression
+                        && ShipyardSyncManager.IsImpactSuppressed(__instance.GetComponent<SaveableObject>()?.gameObject.name))
+                        return;
+                    __result = true;
+                }
+                catch { /* leave the light knock */ }
+            }
+        }
+
+        /// <summary>
         /// Disable DailyDamage on guest - host handles daily decay.
         /// </summary>
         [HarmonyPatch(typeof(BoatDamage), "DailyDamage")]

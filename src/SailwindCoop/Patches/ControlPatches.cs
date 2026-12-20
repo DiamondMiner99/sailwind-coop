@@ -754,6 +754,8 @@ namespace SailwindCoop.Patches
             public static void Postfix(PickupableBoatMooringRope __instance, GPButtonDockMooring mooring)
             {
                 if (!Plugin.IsMultiplayer) return;
+                // A refused moor (MooringSelfTowGuardPatch) still runs this postfix: only a moor that happened is sent.
+                if (!__instance.IsMoored()) return;
 
                 // PHANTOM-LOAD GATE (Robin 0711, "host loses mooring ropes when loading in"): a joining
                 // guest's own phantom save restores a was-moored rope detached at the cleat, and vanilla's
@@ -1005,6 +1007,70 @@ namespace SailwindCoop.Patches
                 if (!Plugin.IsMultiplayer) return;
                 if (MooringRopeAdjustSync.IsApplying) return;
                 MooringRopeAdjustSync.OnLocalAdjustChanged(__instance, held: false);
+            }
+        }
+
+        /// <summary>
+        /// Build 27539301: a rope thrown at a cleat, or put down near one, now ties itself on at the end of its
+        /// flight (ThrowRopeSequence calls MoorTo), and the trigger moors only ropes from older saves. So the
+        /// self-tow refusal in MooringCleatTriggerGuardPatch no longer sees a rope put down near its own boat's
+        /// towing cleat; refuse it here instead, on every machine, and send the rope home as that guard does.
+        /// </summary>
+        [HarmonyPatch(typeof(PickupableBoatMooringRope), "MoorTo")]
+        public static class MooringSelfTowGuardPatch
+        {
+            [HarmonyPrefix]
+            [HarmonyPriority(Priority.First)]
+            public static bool Prefix(PickupableBoatMooringRope __instance, GPButtonDockMooring mooring)
+            {
+                try
+                {
+                    if (mooring == null || !SailwindCoop.Compat.TowableBoatsCompat.IsTowingCleat(mooring)) return true;
+                    var cleatBoat = mooring.GetComponentInParent<SaveableObject>();
+                    var ropeBoat = __instance.GetBoatRigidbody()?.GetComponent<SaveableObject>();
+                    if (cleatBoat == null || cleatBoat != ropeBoat) return true;
+                    VerboseLogger.ControlLocal($"Refused moor to own towing cleat on {cleatBoat.gameObject.name}");
+                    BoatStateApplicator.StowRopeIfDisplaced(__instance, "moor to own towing cleat refused");
+                    return false;
+                }
+                catch (System.Exception e)
+                {
+                    Plugin.Log.LogWarning("[Mooring] self-tow check failed: " + e.Message);
+                    return true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Build 27539301: while the player has a boat in a shipyard, Anchor.ExtraFixedUpdate resets every anchor
+        /// with rope out, on any boat. Solo that is only ever the player's own. In co-op it would stow a
+        /// crewmate's anchor on this screen alone while it stays down on theirs, so in multiplayer only the anchor
+        /// of the boat in this shipyard is reset.
+        /// </summary>
+        [HarmonyPatch(typeof(Anchor), "ResetAnchor")]
+        public static class AnchorShipyardResetScopePatch
+        {
+            private static readonly AccessTools.FieldRef<Shipyard, GameObject> CurrentShipRef =
+                AccessTools.DeclaredField(typeof(Shipyard), "currentShip") != null
+                    ? AccessTools.FieldRefAccess<Shipyard, GameObject>("currentShip") : null;
+
+            // ResetAnchor is new in build 27539301; on an older game there is nothing to patch.
+            static bool Prepare() => AccessTools.DeclaredMethod(typeof(Anchor), "ResetAnchor") != null;
+
+            [HarmonyPrefix]
+            public static bool Prefix(Anchor __instance)
+            {
+                if (!Plugin.IsMultiplayer) return true;
+                try
+                {
+                    var shipyard = GameState.currentShipyard;
+                    if (shipyard == null || CurrentShipRef == null) return true;
+                    var ship = CurrentShipRef(shipyard);
+                    var boat = ResolveAnchorBoat(__instance);
+                    if (ship == null || boat == null || boat.gameObject == ship) return true;
+                    return false;
+                }
+                catch { return true; }
             }
         }
 

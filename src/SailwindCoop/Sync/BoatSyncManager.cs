@@ -496,6 +496,7 @@ namespace SailwindCoop.Sync
                     var prevSleepSnapPos = boat.position;
                     boat.position = targetLocalPosition;
                     boat.rotation = extrapolatedRotation;
+                    BoatUtility.NoteBoatTeleport(boat, boat.position - prevSleepSnapPos);
                     CarryAnchorWithBoatTeleport(boatSaveable, boat.position - prevSleepSnapPos);
                 }
                 rb.velocity = state.TargetVelocity;
@@ -531,6 +532,7 @@ namespace SailwindCoop.Sync
                 rb.velocity = state.TargetVelocity;
                 rb.angularVelocity = state.TargetAngularVelocity;
                 state.SnapOnNextApply = false;
+                BoatUtility.NoteBoatTeleport(boat, boat.position - prevTeleportPos);
                 CarryAnchorWithBoatTeleport(boatSaveable, boat.position - prevTeleportPos);
             }
             else
@@ -949,6 +951,7 @@ namespace SailwindCoop.Sync
             var prevLivePos = boat.position;
             boat.position = state.TargetRealPosition + offset;
             boat.rotation = state.TargetRotation;
+            BoatUtility.NoteBoatTeleport(boat, boat.position - prevLivePos);
             CarryAnchorWithBoatTeleport(boatSaveable, boat.position - prevLivePos);
             if (rb != null && !rb.isKinematic)
             {

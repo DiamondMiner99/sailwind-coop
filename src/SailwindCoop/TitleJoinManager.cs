@@ -136,6 +136,11 @@ namespace SailwindCoop
                 // abandoned below has to put both back.
                 float preLoadVolume = AudioListener.volume;
                 Color? preLoadCrosshair = Refs.mouseCrosshairMaterial != null ? Refs.mouseCrosshairMaterial.color : (Color?)null;
+                // Since build 27539301 the mute goes through AudioVolumeMaster.volumeFromMenu, which rewrites the
+                // listener every frame, and LoadGame slides the save-slot list sideways as it hides it, even when
+                // it is already hidden. Both are put back on an abandoned load.
+                float? preLoadMenuVolume = MenuVolume();
+                Vector3? preLoadSlotsPos = LocalPos(sm, "saveSlotUI");
                 Traverse.Create(sm).Method("LoadGame", new object[] { 0 }).GetValue();
 
                 // LoadGameAnimation sets GameState.playing=true a frame before it lowers animsPlaying (before
@@ -153,12 +158,26 @@ namespace SailwindCoop
                     try
                     {
                         Traverse.Create(sm).Field("animsPlaying").SetValue(0);
-                        Traverse.Create(sm).Method("EnableStartMenu").GetValue();
+                        // The load never hid the title scroll (only DisableStartMenu does), so it is still where
+                        // it rests. EnableStartMenu would slide it from there as if it had been put away (2.3
+                        // up since build 27539301, 1 forward before), so show it and the logo as they are.
+                        // LoadGameAnimation hid the logo.
+                        foreach (var field in new[] { "startUI", "logo" })
+                        {
+                            var go = Traverse.Create(sm).Field(field).GetValue<GameObject>();
+                            if (go != null && !go.activeSelf) go.SetActive(true);
+                        }
+                        if (preLoadSlotsPos.HasValue)
+                        {
+                            var slots = Traverse.Create(sm).Field("saveSlotUI").GetValue<GameObject>();
+                            if (slots != null) slots.transform.localPosition = preLoadSlotsPos.Value;
+                        }
                     }
                     catch (System.Exception e) { Plugin.Log.LogWarning("[TitleJoin] could not restore the title menu: " + e.Message); }
                     try
                     {
                         AudioListener.volume = preLoadVolume;
+                        if (preLoadMenuVolume.HasValue) SetMenuVolume(preLoadMenuVolume.Value);
                         if (preLoadCrosshair.HasValue && Refs.mouseCrosshairMaterial != null)
                             Refs.mouseCrosshairMaterial.color = preLoadCrosshair.Value;
                     }
@@ -281,6 +300,38 @@ namespace SailwindCoop
             }
             if (neutralized > 0)
                 Plugin.Log.LogInfo($"[TitleJoin] neutralized {neutralized} SET anchor(s) loaded from the phantom save (stranded-anchor guard; host state re-applies on join)");
+        }
+
+        // AudioVolumeMaster exists from build 27539301 on. Looked up by name so older builds still load this
+        // class; null there, and on any failure.
+        private static Traverse MenuVolumeField()
+        {
+            var type = AccessTools.TypeByName("AudioVolumeMaster");
+            if (type == null) return null;
+            var instance = Traverse.Create(type).Field("instance").GetValue();
+            return instance != null ? Traverse.Create(instance).Field("volumeFromMenu") : null;
+        }
+
+        private static float? MenuVolume()
+        {
+            try { var f = MenuVolumeField(); return f != null ? f.GetValue<float>() : (float?)null; }
+            catch { return null; }
+        }
+
+        private static void SetMenuVolume(float value)
+        {
+            var f = MenuVolumeField();
+            if (f != null) f.SetValue(value);
+        }
+
+        private static Vector3? LocalPos(StartMenu sm, string field)
+        {
+            try
+            {
+                var go = Traverse.Create(sm).Field(field).GetValue<GameObject>();
+                return go != null ? go.transform.localPosition : (Vector3?)null;
+            }
+            catch { return null; }
         }
 
         // Non-throwing: if the reflected field can't be read, return 0 ("no anims") so the wait loop
